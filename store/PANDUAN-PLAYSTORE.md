@@ -15,12 +15,12 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 > Sudah selesai per 1 Januari 2027. Lewati.
 
-1. Login GitHub sebagai TEMA1945, buka repo **TEMA**.
+1. Login GitHub sebagai TEMA1945, buka repo **MH12**.
 2. **Settings → Pages**.
 3. Di *Build and deployment*, pilih **Deploy from a branch**, branch **main**, folder **/ (root)**, lalu **Save**.
 4. Tunggu beberapa menit.
 
-**Berhasil kalau:** https://tema1945.github.io/TEMA/ menampilkan halaman Sakuin.
+**Berhasil kalau:** https://tema1945.github.io/MH12/ menampilkan halaman Sakuin.
 
 ## 2. Aktifkan login Google (Firebase, paket gratis) ✅
 
@@ -44,13 +44,13 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 ## 3. Coba dulu di HP sungguhan
 
-Buka https://tema1945.github.io/TEMA/app/ di Chrome Android dan pakai beberapa hari: catat, ubah, hapus, login, keluar, backup. Kalau ada yang aneh, catat apa yang kamu tekan dan apa yang muncul.
+Buka https://tema1945.github.io/MH12/app/ di Chrome Android dan pakai beberapa hari: catat, ubah, hapus, login, keluar, backup. Kalau ada yang aneh, catat apa yang kamu tekan dan apa yang muncul.
 
 Kalau nanti kamu mengubah file aplikasi, naikkan angka versinya (`?v=8` di semua file dan `sakuin-shell-v8` di `sw.js`) supaya HP pengguna ikut mengambil yang baru.
 
 ## 4. Bungkus jadi aplikasi Android (PWABuilder)
 
-1. Buka https://www.pwabuilder.com dan masukkan `https://tema1945.github.io/TEMA/`.
+1. Buka https://www.pwabuilder.com dan masukkan `https://tema1945.github.io/MH12/`.
 2. **Package for stores → Android**.
 3. Isi:
    - **Package ID:** `io.github.tema1945.sakuin` (tidak bisa diganti setelah terbit)
