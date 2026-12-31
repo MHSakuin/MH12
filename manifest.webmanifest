@@ -1,14 +1,17 @@
 {
   "name": "Ruang — Keuangan pribadi",
   "short_name": "Ruang",
-  "description": "Catat dan atur keuangan pribadimu secara lokal.",
+  "description": "Catat dan atur keuangan pribadimu.",
   "lang": "id-ID",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f6f7f9",
   "theme_color": "#f7f8fa",
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

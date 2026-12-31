@@ -1,6 +1,9 @@
-import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=6';
-import { emptyState, loadState, saveState, newId, downloadFile } from './lib/storage.js?v=6';
-import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=6';
+import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=7';
+import { emptyState, loadState, saveState, archiveLocalState, newId, downloadFile } from './lib/storage.js?v=7';
+import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=7';
+import { diffRecords, stateToRecords } from './lib/records.js?v=7';
+import { createCloud, loadFirebase } from './lib/cloud.js?v=7';
+import { firebaseConfig } from './firebase-config.js?v=7';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value = '') => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -70,9 +73,33 @@ let reportStart = `${todayMonth}-01`;
 let reportEnd = todayISO();
 let budgetMonth = initialBudgetMonth();
 let pendingRestore = null;
+const cloudEnabled = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
+const signedInKey = 'ruang-signed-in';
+// status: off (belum disetel) | loading | guest | syncing | user | failed
+let account = { status: cloudEnabled ? 'loading' : 'off', user: null };
+let cloud = null;
+let gateError = '';
+let notice = null;
+let installPrompt = null;
 
 const walletName = (id) => data.wallets.find((wallet) => wallet.id === id)?.name || 'Dompet dihapus';
-const setData = (next) => { data = typeof next === 'function' ? next(data) : next; storageError = saveState(data); render(); };
+const cloudMessage = (error) => ({
+  'permission-denied': 'Akses database ditolak. Pastikan aturan Firestore sudah dipasang.',
+  unavailable: 'Database tidak bisa dihubungi. Cek internet dan pastikan Firestore sudah dibuat.',
+  'auth/popup-blocked': 'Popup login diblokir browser. Izinkan popup untuk situs ini, lalu coba lagi.',
+  'auth/unauthorized-domain': `Domain ${location.hostname} belum diizinkan di Firebase Authentication.`,
+  'auth/operation-not-allowed': 'Login Google belum diaktifkan di Firebase Authentication.',
+})[error?.code] || error?.message || 'Terjadi kesalahan.';
+const showNotice = (title, text) => { notice = { title, text }; render(); };
+const setData = (next) => {
+  const previous = data;
+  data = typeof next === 'function' ? next(data) : next;
+  if (account.status === 'user') {
+    storageError = '';
+    cloud.save(previous, data).catch((error) => showNotice('Gagal menyimpan ke akun', cloudMessage(error)));
+  } else storageError = saveState(data);
+  render();
+};
 const notify = (message) => { const node = $('#toast'); if (!node) return; node.setAttribute('role', 'status'); node.setAttribute('aria-live', 'polite'); node.innerHTML = `<span class="toast-check">${ico('check', 14)}</span>${esc(message)}<button data-action="dismiss-toast" aria-label="Tutup">${ico('close', 14)}</button>`; node.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('visible'), 2800); };
 const escMoney = (value) => esc(money(value));
 
@@ -164,7 +191,7 @@ function categoriesPage() {
 }
 function schedulePage() {
   const due = data.recurring.filter((item) => item.nextDate <= todayISO()).length;
-  return `${sectionHeading('CATAT MANUAL, TETAP TERKENDALI', 'Transaksi terjadwal', 'Atur transaksi berulang dan catat saat sudah jatuh tempo.', 'Jadwal baru', 'new-recurring')}<div class="schedule-banner"><div class="schedule-banner-icon">${ico('calendar', 20)}</div><div><b>${due ? `${due} jadwal siap dicatat` : 'Jadwal tetap dalam kendalimu'}</b><p>Transaksi berulang baru dicatat saat kamu memilih “Catat yang jatuh tempo”.</p></div><button class="primary-button" data-action="process-due">${ico('check', 16)} Catat yang jatuh tempo</button></div><section class="panel schedule-panel"><div class="panel-heading"><div><h3>Jadwal aktif</h3><p>${data.recurring.length} transaksi berulang</p></div></div>${data.recurring.length ? `<div class="schedule-list">${[...data.recurring].sort((a, b) => a.nextDate.localeCompare(b.nextDate)).map((item) => `<div class="schedule-item"><div class="schedule-icon ${esc(item.type)}">${ico(item.type === 'income' ? 'down' : 'up', 18)}</div><div class="schedule-main"><b>${esc(item.category)}</b><span>${esc(item.note || `${types[item.type]} · ${walletName(item.walletId)}`)}</span></div><div class="schedule-frequency"><b>${item.frequency === 'monthly' ? 'Bulanan' : item.frequency === 'weekly' ? 'Mingguan' : 'Tahunan'}</b><span>Berikutnya ${esc(formatDate(item.nextDate, { year: 'numeric' }))}</span></div><strong class="amount ${esc(item.type)}">${item.type === 'income' ? '+' : '−'}${escMoney(item.amount)}</strong><button class="row-action-single" data-action="delete-recurring" data-id="${esc(item.id)}">${ico('trash', 15)}</button></div>`).join('')}</div>` : emptyStateMarkup('Belum ada jadwal berulang', 'Jadwalkan gaji, tagihan bulanan, atau transaksi rutin lainnya.', 'Buat jadwal', 'new-recurring')}</section><p class="schedule-note">${ico('help', 14)} Ruang menyimpan jadwal di perangkat ini. Pengingat tidak dikirim ke notifikasi ponsel.</p>`;
+  return `${sectionHeading('CATAT MANUAL, TETAP TERKENDALI', 'Transaksi terjadwal', 'Atur transaksi berulang dan catat saat sudah jatuh tempo.', 'Jadwal baru', 'new-recurring')}<div class="schedule-banner"><div class="schedule-banner-icon">${ico('calendar', 20)}</div><div><b>${due ? `${due} jadwal siap dicatat` : 'Jadwal tetap dalam kendalimu'}</b><p>Transaksi berulang baru dicatat saat kamu memilih “Catat yang jatuh tempo”.</p></div><button class="primary-button" data-action="process-due">${ico('check', 16)} Catat yang jatuh tempo</button></div><section class="panel schedule-panel"><div class="panel-heading"><div><h3>Jadwal aktif</h3><p>${data.recurring.length} transaksi berulang</p></div></div>${data.recurring.length ? `<div class="schedule-list">${[...data.recurring].sort((a, b) => a.nextDate.localeCompare(b.nextDate)).map((item) => `<div class="schedule-item"><div class="schedule-icon ${esc(item.type)}">${ico(item.type === 'income' ? 'down' : 'up', 18)}</div><div class="schedule-main"><b>${esc(item.category)}</b><span>${esc(item.note || `${types[item.type]} · ${walletName(item.walletId)}`)}</span></div><div class="schedule-frequency"><b>${item.frequency === 'monthly' ? 'Bulanan' : item.frequency === 'weekly' ? 'Mingguan' : 'Tahunan'}</b><span>Berikutnya ${esc(formatDate(item.nextDate, { year: 'numeric' }))}</span></div><strong class="amount ${esc(item.type)}">${item.type === 'income' ? '+' : '−'}${escMoney(item.amount)}</strong><button class="row-action-single" data-action="delete-recurring" data-id="${esc(item.id)}">${ico('trash', 15)}</button></div>`).join('')}</div>` : emptyStateMarkup('Belum ada jadwal berulang', 'Jadwalkan gaji, tagihan bulanan, atau transaksi rutin lainnya.', 'Buat jadwal', 'new-recurring')}</section><p class="schedule-note">${ico('help', 14)} Jadwal tersimpan bersama datamu. Pengingat tidak dikirim ke notifikasi ponsel.</p>`;
 }
 function reportPage() {
   const from = reportRange === 'month' ? `${reportMonth}-01` : reportRange === 'all' ? '0000-00-00' : reportStart;
@@ -180,11 +207,25 @@ function reportPage() {
   return `${sectionHeading('LIHAT GAMBAR BESAR', 'Laporan keuangan', 'Pahami pola pemasukan dan pengeluaranmu.', 'Ekspor CSV', 'export-csv', 'file')}<section class="panel report-filter"><div class="range-switch"><button data-action="report-current-month" class="${reportRange === 'month' && reportMonth === todayMonth ? 'selected' : ''}">Bulan ini</button><button data-action="report-month" class="${reportRange === 'month' && reportMonth !== todayMonth ? 'selected' : ''}">Pilih bulan</button><button data-action="report-custom" class="${reportRange === 'custom' ? 'selected' : ''}">Rentang tanggal</button><button data-action="report-all" class="${reportRange === 'all' ? 'selected' : ''}">Semua waktu</button></div>${reportRange === 'month' ? `<label class="month-picker">Bulan laporan<input type="month" data-report-month aria-label="Pilih bulan laporan" value="${esc(reportMonth)}"></label>` : ''}${reportRange === 'custom' ? `<div class="range-inputs"><label>Dari<input type="date" data-report-start value="${esc(reportStart)}" required></label><span>—</span><label>Sampai<input type="date" data-report-end value="${esc(reportEnd)}" required></label></div>` : ''}<span class="report-date">${esc(dateText)}</span>${reportRange === 'custom' && !rangeValid ? '<span class="report-range-error" role="status">Tanggal awal harus lebih awal dari tanggal akhir.</span>' : ''}</section><div class="report-stats"><div class="report-stat">${statIcon('income')}<div><small>Total pemasukan</small><strong>${escMoney(income)}</strong></div></div><div class="report-stat">${statIcon('expense')}<div><small>Total pengeluaran</small><strong>${escMoney(expense)}</strong></div></div><div class="report-stat">${statIcon('transfer')}<div><small>Selisih</small><strong class="${income - expense < 0 ? 'negative-text' : 'positive-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</strong></div></div></div><div class="reports-grid"><section class="panel category-report"><div class="panel-heading"><div><h3>Pengeluaran per kategori</h3><p>${grouped.length} kategori dalam periode ini</p></div></div>${grouped.length ? `<div class="category-bars">${grouped.map(([category, amount]) => `<div class="category-report-row"><span class="category-bubble">${categoryEmoji[category] || '✦'}</span><b>${esc(category)}</b><div class="category-bar-wrap">${progress(amount, max, '#627bd6')}</div><strong>${escMoney(amount)}</strong><small>${expense ? Math.round(amount / expense * 100) : 0}%</small></div>`).join('')}</div>` : emptyInline('chart', 'Belum ada pengeluaran di periode ini.', 'navigate-transactions', 'Lihat transaksi')}</section><section class="panel monthly-report"><div class="panel-heading"><div><h3>Rincian per bulan</h3><p>Rekap transaksi berdasarkan bulan</p></div></div>${months.length ? `<div class="monthly-list">${months.slice(0, 6).map((month) => { const subset = rows.filter((item) => monthKey(item.date) === month); const inc = subset.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0); const exp = subset.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0); return `<div class="month-report-row"><span>${esc(monthLabel(month))}</span><div><small>Pemasukan</small><b class="positive-text">+${escMoney(inc)}</b></div><div><small>Pengeluaran</small><b class="negative-text">−${escMoney(exp)}</b></div><strong class="${inc - exp < 0 ? 'negative-text' : 'positive-text'}">${inc - exp < 0 ? '−' : '+'}${escMoney(Math.abs(inc - exp))}</strong></div>`; }).join('')}</div>` : emptyInline('chart', 'Tambahkan transaksi untuk melihat laporan.', 'navigate-transactions', 'Lihat transaksi')}</section></div><section class="panel report-transactions"><div class="panel-heading"><div><h3>Transaksi dalam periode</h3><p>${rows.length} baris · transfer tidak masuk hitungan pemasukan/pengeluaran</p></div><button class="link-button" data-action="export-csv">${ico('download', 15)} Unduh CSV</button></div>${rows.length ? transactionRows([...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), true, false) : '<p class="report-empty-text">Belum ada transaksi untuk periode ini.</p>'}</section>`;
 }
 
+const googleIcon = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const avatar = (user) => (user.photoURL
+  ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
+  : `<span class="avatar">${esc((user.displayName || user.email || '?').slice(0, 1).toUpperCase())}</span>`);
+function accountButton() {
+  if (account.status === 'user') return `<button class="account-button" data-action="account" title="Akun">${avatar(account.user)}<span class="account-label">${esc((account.user.displayName || 'Akun').split(' ')[0])}</span></button>`;
+  return `<button class="account-button" data-action="sign-in" title="Masuk dengan Google">${googleIcon}<span class="account-label">Masuk dengan Google</span></button>`;
+}
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const storageNote = () => {
+  if (account.status !== 'user') return 'Data tersimpan di perangkatmu';
+  return navigator.onLine ? 'Data tersimpan di akun Google-mu' : 'Offline · disinkronkan nanti';
+};
+
 function appMarkup() {
   const title = nav.find(([id]) => id === page)?.[1] || 'Ringkasan';
   const jakartaDate = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' }).format(new Date());
   const pageContent = ({ dashboard, transactions: transactionsPage, wallets: walletsPage, planning: planningPage, categories: categoriesPage, schedule: schedulePage, reports: reportPage })[page]();
-  return `<aside class="sidebar"><div class="brand"><div class="brand-mark"><span>r</span></div><span>ruang<span class="brand-dot">.</span></span></div><div class="side-label">RUANG KERJAMU</div><nav class="side-nav">${nav.map(([id, label, icon]) => `<button class="nav-item ${page === id ? 'active' : ''}" data-action="navigate" data-page="${id}">${ico(icon, 18)}<span>${label}</span>${id === 'schedule' && data.recurring.some((item) => item.nextDate <= todayISO()) ? '<i class="nav-dot"></i>' : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="sidebar-tip"><div class="tip-icon">${ico('spark', 16)}</div><b>Pelan-pelan aja,</b><span>yang penting konsisten.</span><div class="tip-lines"><i></i><i></i><i></i></div></div><div class="privacy-note"><span class="privacy-lock">⌑</span> Data tersimpan di perangkatmu</div><div class="sidebar-utilities"><button data-action="export-json">${ico('download', 14)} Backup JSON</button><label>${ico('file', 14)} Pulihkan<input id="restore-input" type="file" accept="application/json,.json"></label></div></div></aside><button class="scrim" data-action="close-menu" aria-label="Tutup menu"></button><main class="main-area"><header class="topbar"><div class="topbar-left"><button class="mobile-menu-button" data-action="open-menu" aria-label="Buka menu">${ico('more', 22)}</button><div><div class="breadcrumb">Keuangan pribadi <span>/</span> <b>${esc(title)}</b></div><h1>${page === 'dashboard' ? 'Hai, selamat datang 👋' : esc(title)}</h1></div></div><div class="top-actions"><span class="date-pill">${ico('calendar', 15)}${esc(jakartaDate)}</span><button class="icon-button help-button" data-action="help" title="Cara kerja Ruang">${ico('help', 18)}</button><button class="primary-button" data-action="new-transaction">${ico('plus', 17)} Catat transaksi</button></div></header>${storageError ? `<div class="storage-alert"><span>⚠</span><div><b>Penyimpanan lokal bermasalah</b><p>${esc(storageError)} Ekspor backup sebelum memuat ulang halaman.</p></div><button data-action="dismiss-storage">${ico('close', 16)}</button></div>` : ''}<div class="page-content">${pageContent}</div><footer class="app-footer"><span>Ruang · Keuangan pribadi</span><span>Zona waktu Asia/Jakarta <i>·</i> Mata uang Rupiah</span></footer></main><div class="quick-actions"><button class="quick-out" data-action="new-expense">${ico('up', 17)} Pengeluaran</button><button class="quick-in" data-action="new-income">${ico('down', 17)} Pemasukan</button><button class="quick-transfer" data-action="new-transfer">${ico('transfer', 17)} Transfer</button></div><div id="modal-root"></div><div id="toast" class="toast"></div>`;
+  return `<aside class="sidebar"><div class="brand"><div class="brand-mark"><span>r</span></div><span>ruang<span class="brand-dot">.</span></span></div><div class="side-label">RUANG KERJAMU</div><nav class="side-nav">${nav.map(([id, label, icon]) => `<button class="nav-item ${page === id ? 'active' : ''}" data-action="navigate" data-page="${id}">${ico(icon, 18)}<span>${label}</span>${id === 'schedule' && data.recurring.some((item) => item.nextDate <= todayISO()) ? '<i class="nav-dot"></i>' : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="sidebar-tip"><div class="tip-icon">${ico('spark', 16)}</div><b>Pelan-pelan aja,</b><span>yang penting konsisten.</span><div class="tip-lines"><i></i><i></i><i></i></div></div><div class="privacy-note"><span class="privacy-lock">⌑</span> ${storageNote()}</div>${isStandalone() ? '' : `<button class="install-button" data-action="install">${ico('download', 14)} Pasang aplikasi</button>`}<div class="sidebar-utilities"><button data-action="export-json">${ico('download', 14)} Backup JSON</button><label>${ico('file', 14)} Pulihkan<input id="restore-input" type="file" accept="application/json,.json"></label></div></div></aside><button class="scrim" data-action="close-menu" aria-label="Tutup menu"></button><main class="main-area"><header class="topbar"><div class="topbar-left"><button class="mobile-menu-button" data-action="open-menu" aria-label="Buka menu">${ico('more', 22)}</button><div><div class="breadcrumb">Keuangan pribadi <span>/</span> <b>${esc(title)}</b></div><h1>${page === 'dashboard' ? 'Hai, selamat datang 👋' : esc(title)}</h1></div></div><div class="top-actions"><span class="date-pill">${ico('calendar', 15)}${esc(jakartaDate)}</span><button class="icon-button help-button" data-action="help" title="Cara kerja Ruang">${ico('help', 18)}</button>${accountButton()}<button class="primary-button" data-action="new-transaction">${ico('plus', 17)} Catat transaksi</button></div></header>${storageError ? `<div class="storage-alert"><span>⚠</span><div><b>Penyimpanan lokal bermasalah</b><p>${esc(storageError)} Ekspor backup sebelum memuat ulang halaman.</p></div><button data-action="dismiss-storage">${ico('close', 16)}</button></div>` : ''}${notice ? `<div class="storage-alert" role="status"><span>ⓘ</span><div><b>${esc(notice.title)}</b><p>${esc(notice.text)}</p></div><button data-action="dismiss-notice" aria-label="Tutup">${ico('close', 16)}</button></div>` : ''}<div class="page-content">${pageContent}</div><footer class="app-footer"><span>Ruang · Keuangan pribadi</span><span>Zona waktu Asia/Jakarta <i>·</i> Mata uang Rupiah</span></footer></main><div class="quick-actions"><button class="quick-out" data-action="new-expense">${ico('up', 17)} Pengeluaran</button><button class="quick-in" data-action="new-income">${ico('down', 17)} Pemasukan</button><button class="quick-transfer" data-action="new-transfer">${ico('transfer', 17)} Transfer</button></div><div id="modal-root"></div><div id="toast" class="toast"></div>`;
 }
 
 function modalHeader(title) { return `<div class="modal-header"><div><span class="eyebrow">RUANG · KEUANGAN PRIBADI</span><h2>${esc(title)}</h2></div><button class="icon-button" data-action="close-modal" aria-label="Tutup">${ico('close', 19)}</button></div>`; }
@@ -217,7 +258,14 @@ function categoryModal(item = null, type = 'expense') {
 }
 function restoreModal() {
   const summary = pendingRestore?.summary || {};
-  return `<div class="form-body"><p class="restore-intro">Backup ini siap dipulihkan. Data yang tersimpan saat ini akan diganti.</p><div class="restore-summary"><div><b>${summary.wallets || 0}</b><span>dompet</span></div><div><b>${summary.transactions || 0}</b><span>transaksi</span></div><div><b>${summary.budgets || 0}</b><span>anggaran</span></div><div><b>${summary.goals || 0}</b><span>target</span></div><div><b>${summary.recurring || 0}</b><span>jadwal</span></div><div><b>${summary.categories || 0}</b><span>kategori</span></div></div><div class="form-actions"><button type="button" class="outline-button" data-action="cancel-restore">Batal</button><button class="primary-button" data-action="apply-restore">Pulihkan backup</button></div></div>`;
+  return `<div class="form-body"><p class="restore-intro">Backup ini siap dipulihkan. ${account.status === 'user' ? 'Data di akunmu (semua perangkat)' : 'Data yang tersimpan saat ini'} akan diganti.</p><div class="restore-summary"><div><b>${summary.wallets || 0}</b><span>dompet</span></div><div><b>${summary.transactions || 0}</b><span>transaksi</span></div><div><b>${summary.budgets || 0}</b><span>anggaran</span></div><div><b>${summary.goals || 0}</b><span>target</span></div><div><b>${summary.recurring || 0}</b><span>jadwal</span></div><div><b>${summary.categories || 0}</b><span>kategori</span></div></div><div class="form-actions"><button type="button" class="outline-button" data-action="cancel-restore">Batal</button><button class="primary-button" data-action="apply-restore">Pulihkan backup</button></div></div>`;
+}
+function accountModal() {
+  const { user } = account;
+  return `<div class="form-body"><div class="account-card">${avatar(user)}<div><b>${esc(user.displayName || 'Akun Google')}</b><span>${esc(user.email || '')}</span></div></div><p class="restore-intro">${navigator.onLine ? 'Datamu tersimpan di akun ini dan tersinkron antar perangkat.' : 'Sedang offline. Perubahan dikirim saat online lagi.'}</p><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Tutup</button><button type="button" class="primary-button" data-action="sign-out">Keluar</button></div></div>`;
+}
+function installModal() {
+  return '<div class="form-body"><ul class="install-steps"><li><b>Mac, Safari:</b> menu File → Add to Dock.</li><li><b>Mac atau Windows, Chrome/Edge:</b> klik ikon pasang di ujung kanan bilah alamat.</li><li><b>iPhone atau iPad, Safari:</b> tombol Bagikan → Tambah ke Layar Utama.</li><li><b>Android, Chrome:</b> menu ⋮ → Instal aplikasi.</li></ul></div>';
 }
 function modalMarkup() {
   if (!modal) return '';
@@ -229,9 +277,17 @@ function modalMarkup() {
   if (modal.kind === 'recurring') { title = 'Buat transaksi berulang'; body = recurringModal(); }
   if (modal.kind === 'category') { title = modal.item ? 'Ubah kategori' : 'Kategori baru'; body = categoryModal(modal.item, modal.type); }
   if (modal.kind === 'restore') { title = 'Pratinjau backup'; body = restoreModal(); }
+  if (modal.kind === 'account') { title = 'Akun'; body = accountModal(); }
+  if (modal.kind === 'install') { title = 'Pasang aplikasi'; body = installModal(); }
   return `<div class="modal-backdrop" data-action="backdrop-close"><div class="modal-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">${modalHeader(title)}${body}</div></div>`;
 }
+function gateMarkup() {
+  if (account.status === 'failed') return `<div class="gate"><div class="gate-card"><b>Datamu belum bisa dimuat</b><p>${esc(gateError)}</p><div class="form-actions"><button class="outline-button" data-action="use-guest">Pakai tanpa login</button><button class="primary-button" data-action="retry-cloud">Coba lagi</button></div></div></div>`;
+  return '<div class="gate"><div class="gate-card" role="status"><div class="brand-mark"><span>r</span></div><p>Memuat datamu…</p></div></div>';
+}
 function render() {
+  // Selama data akun belum siap, jangan tampilkan form supaya tidak ada catatan yang salah simpan.
+  if (['loading', 'syncing', 'failed'].includes(account.status)) { $('#root').innerHTML = gateMarkup(); return; }
   $('#root').innerHTML = appMarkup();
   $('#modal-root').innerHTML = modalMarkup();
   if (modal) setTimeout(() => $('input[autofocus]', $('#modal-root'))?.focus(), 0);
@@ -362,7 +418,17 @@ document.addEventListener('click', (event) => {
   else if (action === 'export-json') exportJson();
   else if (action === 'export-csv') exportCsv();
   else if (action === 'cancel-restore') { pendingRestore = null; modal = null; render(); }
-  else if (action === 'apply-restore') { if (!pendingRestore) return; data = pendingRestore.state; pendingRestore = null; modal = null; storageError = saveState(data); render(); notify(storageError || 'Backup berhasil dipulihkan.'); }
+  else if (action === 'apply-restore') { if (!pendingRestore) return; const restored = pendingRestore.state; pendingRestore = null; modal = null; setData(restored); notify(storageError || 'Backup berhasil dipulihkan.'); }
+  else if (action === 'sign-in') signIn();
+  else if (action === 'account') showModal('account');
+  else if (action === 'sign-out') { modal = null; render(); cloud.signOut().catch((error) => showNotice('Gagal keluar', cloudMessage(error))); }
+  else if (action === 'retry-cloud') location.reload();
+  else if (action === 'use-guest') useGuest();
+  else if (action === 'dismiss-notice') { notice = null; render(); }
+  else if (action === 'install') {
+    if (!installPrompt) showModal('install');
+    else { installPrompt.prompt(); installPrompt = null; }
+  }
   else if (action === 'report-current-month') { reportRange = 'month'; reportMonth = todayMonth; render(); }
   else if (action === 'report-month') { reportRange = 'month'; render(); }
   else if (action === 'report-custom') { reportRange = 'custom'; render(); }
@@ -490,5 +556,89 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+function signIn() {
+  if (!cloudEnabled) { notify('Login Google belum disetel di aplikasi ini.'); return; }
+  if (!cloud) { notify('Layanan login belum siap. Cek internet lalu muat ulang.'); return; }
+  cloud.signIn().catch((error) => {
+    if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) return;
+    showNotice('Login gagal', cloudMessage(error));
+  });
+}
+function resetView() {
+  modal = null; pendingRestore = null; notice = null; searchTerm = ''; filterType = 'all'; filterWallet = 'all'; filterStart = ''; filterEnd = '';
+}
+function rememberSignIn(signedIn) {
+  try {
+    if (signedIn) window.localStorage.setItem(signedInKey, '1');
+    else window.localStorage.removeItem(signedInKey);
+  } catch { /* hanya petunjuk untuk pesan saat offline */ }
+}
+function wasSignedIn() {
+  try { return window.localStorage.getItem(signedInKey) === '1'; } catch { return false; }
+}
+function showLocalData() {
+  resetView();
+  ({ state: data, error: storageError } = loadState());
+  budgetMonth = initialBudgetMonth();
+}
+function useGuest() {
+  if (cloud && account.user) { cloud.signOut(); return; }
+  account = { status: 'guest', user: null };
+  showLocalData();
+  render();
+}
+
+let hasUnmergedLocalData = false;
+const cloudHandlers = {
+  defaults: emptyState,
+  localState: () => loadState().state,
+  uploaded: () => archiveLocalState(),
+  existingAccount: () => { const local = loadState().state; hasUnmergedLocalData = local.wallets.length + local.transactions.length > 0; },
+  loading: (user) => { resetView(); account = { status: 'syncing', user }; rememberSignIn(true); render(); },
+  data: (state) => {
+    const first = account.status !== 'user';
+    const changed = diffRecords(stateToRecords(data), stateToRecords(state)).length > 0;
+    data = state;
+    storageError = '';
+    account = { ...account, status: 'user' };
+    if (first) {
+      budgetMonth = initialBudgetMonth();
+      if (hasUnmergedLocalData) notice = { title: 'Data tanpa login tidak digabung', text: 'Data lama di perangkat ini masih utuh. Untuk memindahkannya: Keluar, Backup JSON, masuk lagi, lalu Pulihkan (mengganti data akun).' };
+      hasUnmergedLocalData = false;
+      render();
+    } else if (changed && !modal) {
+      const searching = document.activeElement?.matches('[data-search]');
+      render();
+      const input = $('[data-search]');
+      if (searching && input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+  },
+  signedOut: () => {
+    const hadUser = account.user !== null;
+    account = { status: 'guest', user: null };
+    rememberSignIn(false);
+    if (hadUser) showLocalData();
+    render();
+  },
+  failed: (error) => { resetView(); account = { ...account, status: 'failed' }; gateError = cloudMessage(error); render(); },
+};
+
+window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; });
+window.addEventListener('appinstalled', () => { installPrompt = null; notify('Aplikasi terpasang.'); });
+for (const type of ['online', 'offline']) window.addEventListener(type, () => { if (!modal) render(); });
+
 render();
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+if (cloudEnabled) {
+  loadFirebase()
+    .then((sdk) => {
+      cloud = createCloud(sdk, firebaseConfig, cloudHandlers);
+      setTimeout(() => { if (account.status === 'loading') cloudHandlers.failed(new Error('Layanan login tidak merespons.')); }, 15000);
+    })
+    .catch((error) => {
+      console.error(error);
+      if (wasSignedIn()) { cloudHandlers.failed(new Error('Layanan login tidak bisa dimuat. Cek koneksi internet.')); return; }
+      account = { status: 'guest', user: null };
+      showNotice('Login belum tersedia', 'Layanan login tidak bisa dimuat. Catatanmu tersimpan di perangkat ini.');
+    });
+}
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

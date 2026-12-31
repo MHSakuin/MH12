@@ -42,7 +42,18 @@ export function saveState(state) {
   }
 }
 
-export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+// Setelah data lokal berhasil dipindahkan ke akun, simpan sebagai cadangan
+// supaya tidak muncul lagi saat keluar dari akun.
+export function archiveLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    localStorage.setItem(`${STORAGE_KEY}-sebelum-login`, raw);
+    localStorage.removeItem(STORAGE_KEY);
+  } catch { /* biarkan data asli bila cadangan gagal ditulis */ }
+}
+
+export const newId = () =>`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export function downloadFile(filename, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
