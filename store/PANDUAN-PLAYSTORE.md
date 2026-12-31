@@ -11,7 +11,9 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 ---
 
-## 1. Nyalakan website
+## 1. Nyalakan website ✅
+
+> Sudah selesai per 1 Januari 2027. Lewati.
 
 1. Login GitHub sebagai TEMA1945, buka repo **TEMA**.
 2. **Settings → Pages**.
@@ -20,7 +22,9 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 **Berhasil kalau:** https://tema1945.github.io/TEMA/ menampilkan halaman Sakuin.
 
-## 2. Aktifkan login Google (Firebase, paket gratis)
+## 2. Aktifkan login Google (Firebase, paket gratis) ✅
+
+> Sudah selesai per 1 Januari 2027 (project `sakuin-tema1945`). Lewati, lanjut ke langkah 3.
 
 1. Buka https://console.firebase.google.com → **Create project** → beri nama, misalnya `sakuin`. Google Analytics matikan saja.
 2. Di halaman project, klik ikon **Web** (`</>`), beri nama `sakuin-web`, **Register app**. Akan muncul `firebaseConfig`.
