@@ -1,9 +1,10 @@
-import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=7';
-import { emptyState, loadState, saveState, archiveLocalState, newId, downloadFile } from './lib/storage.js?v=7';
-import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=7';
-import { diffRecords, stateToRecords } from './lib/records.js?v=7';
-import { createCloud, loadFirebase } from './lib/cloud.js?v=7';
-import { firebaseConfig } from './firebase-config.js?v=7';
+import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=8';
+import { STORAGE_KEY, emptyState, loadState, saveState, archiveLocalState, clearArchivedState, clearLocalState, newId, downloadFile } from './lib/storage.js?v=8';
+import { formatDigits, moneyMood, streakDays } from './lib/insights.js?v=8';
+import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=8';
+import { diffRecords, stateToRecords } from './lib/records.js?v=8';
+import { createCloud, loadFirebase } from './lib/cloud.js?v=8';
+import { firebaseConfig } from './firebase-config.js?v=8';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value = '') => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -32,8 +33,12 @@ const icons = {
 const ico = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || ''}</svg>`;
 const nav = [['dashboard', 'Ringkasan', 'home'], ['transactions', 'Transaksi', 'transfer'], ['wallets', 'Dompet', 'wallet'], ['planning', 'Anggaran & target', 'target'], ['categories', 'Kategori', 'file'], ['schedule', 'Terjadwal', 'calendar'], ['reports', 'Laporan', 'chart']];
 const types = { income: 'Pemasukan', expense: 'Pengeluaran', transfer: 'Transfer' };
-const categoryEmoji = { Makanan: '🍜', Transportasi: '🚗', Belanja: '🛍️', Tagihan: '💡', Hiburan: '🎬', Kesehatan: '🩺', Pendidikan: '📚', Rumah: '🏠', Gaji: '💼', Investasi: '📈' };
-const todayMonth = todayISO().slice(0, 7);
+const categoryEmoji = { Makanan: '🍜', Transportasi: '🚗', Belanja: '🛍️', Tagihan: '💡', Hiburan: '🎬', Kesehatan: '🩺', Pendidikan: '📚', Rumah: '🏠', Gaji: '💼', Investasi: '📈', Bonus: '🎉', Hadiah: '🎁', Lainnya: '📦', 'Biaya transfer': '💸' };
+const emojiChoices = ['✨', '☕', '🍔', '🧋', '🎮', '🎧', '👕', '💄', '🐱', '✈️', '🏋️', '📱', '🛵', '💊', '🎁', '💰'];
+const emojiOf = (name, type = 'expense') => data.categories[type]?.find((item) => item.name === name)?.emoji || (Object.hasOwn(categoryEmoji, name) ? categoryEmoji[name] : '✨');
+const walletEmoji = { Tunai: '💵', 'Rekening bank': '🏦', 'E-wallet': '📱', Tabungan: '🐷', Investasi: '📈', Lainnya: '👛' };
+let today = todayISO();
+let todayMonth = today.slice(0, 7);
 const budgetMonthStorageKey = 'ruang-budget-month';
 const initialBudgetMonth = () => {
   let saved = '';
@@ -82,6 +87,32 @@ let gateError = '';
 let notice = null;
 let installPrompt = null;
 
+// Aplikasi terpasang bisa terbuka berhari-hari: perbarui "hari ini" saat tanggal berganti.
+function syncToday() {
+  const now = todayISO();
+  if (now === today) return false;
+  const oldMonth = todayMonth;
+  if (reportEnd === today) reportEnd = now;
+  today = now;
+  todayMonth = now.slice(0, 7);
+  if (reportMonth === oldMonth) reportMonth = todayMonth;
+  if (budgetMonth === oldMonth) budgetMonth = todayMonth;
+  if (reportStart === `${oldMonth}-01`) reportStart = `${todayMonth}-01`;
+  return true;
+}
+const themeKey = 'sakuin-theme';
+const hideKey = 'sakuin-hide-balance';
+const readPref = (key) => { try { return window.localStorage.getItem(key) || ''; } catch { return ''; } };
+const writePref = (key, value) => { try { window.localStorage.setItem(key, value); } catch { /* preferensi tampilan saja */ } };
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+const currentTheme = () => readPref(themeKey) || (systemDark.matches ? 'dark' : 'light');
+function applyPreferences() {
+  const theme = currentTheme();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.toggleAttribute('data-hide-balance', readPref(hideKey) === '1');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#100d1c' : '#f5f3ff');
+}
+
 const walletName = (id) => data.wallets.find((wallet) => wallet.id === id)?.name || 'Dompet dihapus';
 const cloudMessage = (error) => ({
   'permission-denied': 'Akses database ditolak. Pastikan aturan Firestore sudah dipasang.',
@@ -89,6 +120,7 @@ const cloudMessage = (error) => ({
   'auth/popup-blocked': 'Popup login diblokir browser. Izinkan popup untuk situs ini, lalu coba lagi.',
   'auth/unauthorized-domain': `Domain ${location.hostname} belum diizinkan di Firebase Authentication.`,
   'auth/operation-not-allowed': 'Login Google belum diaktifkan di Firebase Authentication.',
+  'auth/user-mismatch': 'Pilih akun Google yang sama dengan yang sedang dipakai.',
 })[error?.code] || error?.message || 'Terjadi kesalahan.';
 const showNotice = (title, text) => { notice = { title, text }; render(); };
 const setData = (next) => {
@@ -130,26 +162,32 @@ function dashboard() {
   const balances = walletBalances(data);
   const total = Object.values(balances).reduce((sum, amount) => sum + amount, 0);
   const current = data.transactions.filter((item) => monthKey(item.date) === todayMonth);
-  const income = current.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0);
-  const expense = current.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0);
+  const sumOf = (rows, type) => rows.filter((item) => item.type === type).reduce((sum, item) => sum + Number(item.amount), 0);
+  const income = sumOf(current, 'income');
+  const expense = sumOf(current, 'expense');
   const [currentYear, currentMonth] = todayMonth.split('-').map(Number);
   const months = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(Date.UTC(currentYear, currentMonth - 1 - (5 - index), 15));
     const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
     const entries = data.transactions.filter((item) => monthKey(item.date) === key);
-    return { key, label: monthLabel(key), income: entries.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0), expense: entries.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0) };
+    return { key, label: monthLabel(key), income: sumOf(entries, 'income'), expense: sumOf(entries, 'expense') };
   });
-  const max = Math.max(1, ...months.map((item) => Math.max(item.income, item.expense)));
+  const peak = Math.max(0, ...months.map((item) => Math.max(item.income, item.expense)));
+  const max = peak || 1;
   const budgets = data.budgets.filter((item) => item.month === todayMonth);
   const recent = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
-  const monthName = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date());
-  return `<div class="welcome-row"><div><span class="eyebrow">${esc(monthName)} · CHECK-IN BULANAN</span><p class="welcome-sub">Satu tempat buat tahu uangmu lagi ke mana.</p></div><button class="text-button" data-action="navigate" data-page="reports">Intip laporan <span>→</span></button></div>
-  <div class="overview-grid"><section class="balance-card"><div class="balance-card-top"><span class="balance-label"><span class="balance-mark">${ico('wallet', 15)}</span> Total saldo</span><span class="privacy-pill"><span></span> Pribadi</span></div><div class="balance-number">${escMoney(total)}</div><div class="balance-caption">Akumulasi saldo di semua dompet</div><div class="balance-card-bottom"><div><span>Arus kas bulan ini</span><b class="${income - expense >= 0 ? 'positive-text' : 'negative-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</b></div><span class="balance-spark">⌁</span></div><div class="balance-glow"></div></section>
-  <div class="stat-card income-stat"><div class="stat-top"><span>Pemasukan</span>${statIcon('income')}</div><strong>${escMoney(income)}</strong><span class="stat-foot">${ico('up', 13)} Bulan ini</span><div class="stat-wave income-wave"></div></div><div class="stat-card expense-stat"><div class="stat-top"><span>Pengeluaran</span>${statIcon('expense')}</div><strong>${escMoney(expense)}</strong><span class="stat-foot">${ico('down', 13)} Bulan ini</span><div class="stat-wave expense-wave"></div></div></div>
-  <div class="dashboard-columns"><section class="panel cashflow-panel"><div class="panel-heading"><div><h3>Arus kas</h3><p>Ringkasan enam bulan terakhir</p></div><button class="small-select" data-action="navigate" data-page="reports">6 bulan ${ico('down', 13)}</button></div><div class="chart-legend"><span><i class="legend-income"></i> Pemasukan</span><span><i class="legend-expense"></i> Pengeluaran</span></div><div class="bar-chart"><div class="chart-axis"><span>${esc(money(max, true))}</span><span>${esc(money(max / 2, true))}</span><span>Rp0</span></div><div class="chart-grid"><i></i><i></i><i></i><i></i></div><div class="chart-bars">${months.map((month) => `<div class="chart-month"><div class="bar-pair"><div class="bar income-bar" style="height:${Math.max(month.income ? 5 : 2, month.income / max * 100)}%" title="Pemasukan ${escMoney(month.income)}"></div><div class="bar expense-bar" style="height:${Math.max(month.expense ? 5 : 2, month.expense / max * 100)}%" title="Pengeluaran ${escMoney(month.expense)}"></div></div><span>${esc(month.label)}</span></div>`).join('')}</div></div></section>
-  <section class="panel budget-preview"><div class="panel-heading"><div><h3>Anggaran bulan ini</h3><p>${budgets.length ? `${budgets.length} kategori dipantau` : 'Atur batas pengeluaranmu'}</p></div><button class="circle-link" data-action="navigate" data-page="planning">→</button></div>${budgets.length ? `<div class="budget-mini-list">${budgets.slice(0, 3).map((budget) => { const spent = current.filter((item) => item.type === 'expense' && item.category === budget.category).reduce((sum, item) => sum + Number(item.amount), 0); return `<div class="budget-mini"><div class="mini-budget-top"><span class="category-bubble">${categoryEmoji[budget.category] || '✦'}</span><div class="mini-budget-name"><b>${esc(budget.category)}</b><span>${escMoney(spent)} dari ${escMoney(budget.amount)}</span></div><span class="budget-percent">${Math.min(100, Math.round(spent / budget.amount * 100))}%</span></div>${progress(spent, budget.amount)}</div>`; }).join('')}</div>` : emptyInline('target', 'Belum ada anggaran untuk bulan ini.', 'navigate-planning', 'Atur anggaran')}<button class="budget-link" data-action="navigate" data-page="planning">Kelola anggaran <span>→</span></button></section></div>
-  <div class="lower-grid"><section class="panel recent-panel"><div class="panel-heading"><div><h3>Transaksi terbaru</h3><p>Aktivitas keuangan terakhirmu</p></div><button class="link-button" data-action="navigate" data-page="transactions">Semua transaksi <span>→</span></button></div>${recent.length ? transactionRows(recent, true) : emptyStateMarkup('Belum ada transaksi', 'Catat pemasukan atau pengeluaran pertamamu untuk mulai melihat ringkasan.', 'Catat transaksi', 'new-transaction')}</section>
-  <section class="panel wallets-preview"><div class="panel-heading"><div><h3>Dompetmu</h3><p>${data.wallets.length} dompet aktif</p></div><button class="circle-link" data-action="navigate" data-page="wallets">→</button></div>${data.wallets.length ? `<div class="wallet-mini-list">${data.wallets.slice(0, 4).map((wallet) => `<div class="wallet-mini"><span class="wallet-dot" style="background:${esc(wallet.color)}">${ico('wallet', 15)}</span><span><b>${esc(wallet.name)}</b><small>${esc(wallet.type)}</small></span><strong>${escMoney(balances[wallet.id] || 0)}</strong></div>`).join('')}</div>` : emptyInline('wallet', 'Tambahkan dompet untuk mulai.', 'navigate-wallets', 'Tambah dompet')}<button class="budget-link" data-action="navigate" data-page="wallets">Lihat semua dompet <span>→</span></button></section></div><section class="panel dashboard-goals"><div class="panel-heading"><div><h3>Target tabungan</h3><p>${data.goals.length ? `${data.goals.length} target aktif` : 'Setiap langkah kecil berarti'}</p></div><button class="circle-link" data-action="navigate" data-page="planning">→</button></div>${data.goals.length ? `<div class="dashboard-goal-list">${data.goals.slice(0, 3).map((goal) => { const saved = goalSaved(goal); return `<div class="dashboard-goal"><div><b>${esc(goal.name)}</b><span>${escMoney(saved)} dari ${escMoney(goal.target)}</span></div><strong>${goal.target ? Math.min(100, Math.round(saved / goal.target * 100)) : 0}%</strong>${progress(saved, goal.target, '#57bba2')}</div>`; }).join('')}</div>` : emptyInline('target', 'Belum ada target tabungan.', 'navigate-planning', 'Buat target')}</section>`;
+  const mood = moneyMood(income, expense);
+  const streak = streakDays(data.transactions, today);
+  const monthName = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date());
+  const hidden = readPref(hideKey) === '1';
+  const onboarding = data.wallets.length ? '' : `<section class="onboard"><span class="onboard-sticker" aria-hidden="true">👋</span><h2>Mulai dalam 10 detik</h2><p>Uangmu biasanya disimpan di mana? Pilih satu dulu, sisanya bisa ditambah nanti.</p><div class="onboard-choices">${[['Tunai', 'Dompet tunai'], ['Rekening bank', 'Rekening utama'], ['E-wallet', 'E-wallet']].map(([type, name]) => `<button data-action="preset-wallet" data-type="${type}" data-name="${name}"><span>${walletEmoji[type]}</span>${name}</button>`).join('')}</div></section>`;
+  return `${onboarding}<div class="mood-row"><div class="mood"><span class="mood-emoji" aria-hidden="true">${mood.emoji}</span><div><span class="eyebrow">${esc(monthName)}</span><p>${esc(mood.text)}</p></div></div><div class="streak ${streak ? 'on' : ''}" title="Hari berturut-turut mencatat"><span aria-hidden="true">🔥</span><b>${streak}</b><small>hari</small></div></div>
+  <div class="overview-grid"><section class="balance-card"><div class="balance-card-top"><span class="balance-label">Total saldo</span><button class="eye-button" data-action="toggle-balance" aria-pressed="${hidden}" title="${hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}">${hidden ? '🙈' : '👀'}</button></div><div class="balance-number">${escMoney(total)}</div><div class="balance-caption">Gabungan semua dompet</div><div class="balance-card-bottom"><span>Arus kas bulan ini</span><b class="${income - expense >= 0 ? 'positive-text' : 'negative-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</b></div></section>
+  <div class="stat-card income-stat"><div class="stat-top"><span>Masuk</span>${statIcon('income')}</div><strong>${escMoney(income)}</strong><span class="stat-foot">bulan ini</span></div><div class="stat-card expense-stat"><div class="stat-top"><span>Keluar</span>${statIcon('expense')}</div><strong>${escMoney(expense)}</strong><span class="stat-foot">bulan ini</span></div></div>
+  <div class="dashboard-columns"><section class="panel cashflow-panel"><div class="panel-heading"><div><h3>Arus kas</h3><p>Enam bulan terakhir</p></div><button class="small-select" data-action="navigate" data-page="reports">Laporan →</button></div><div class="chart-legend"><span><i class="legend-income"></i> Masuk</span><span><i class="legend-expense"></i> Keluar</span></div><div class="bar-chart"><div class="chart-axis">${peak ? `<span>${esc(money(max, true))}</span><span>${esc(money(max / 2, true))}</span>` : '<span></span><span></span>'}<span>Rp0</span></div><div class="chart-grid"><i></i><i></i><i></i></div><div class="chart-bars">${months.map((month) => `<div class="chart-month"><div class="bar-pair"><div class="bar income-bar" style="height:${month.income ? Math.max(5, month.income / max * 100) : 2}%" title="Masuk ${escMoney(month.income)}"></div><div class="bar expense-bar" style="height:${month.expense ? Math.max(5, month.expense / max * 100) : 2}%" title="Keluar ${escMoney(month.expense)}"></div></div><span>${esc(month.label)}</span></div>`).join('')}</div>${peak ? '' : '<p class="chart-empty">Grafiknya muncul setelah ada catatan.</p>'}</div></section>
+  <section class="panel budget-preview"><div class="panel-heading"><div><h3>Anggaran bulan ini</h3><p>${budgets.length ? `${budgets.length} kategori dipantau` : 'Biar jajan ada batasnya'}</p></div><button class="circle-link" data-action="navigate" data-page="planning" aria-label="Buka anggaran">→</button></div>${budgets.length ? `<div class="budget-mini-list">${budgets.slice(0, 3).map((budget) => { const spent = current.filter((item) => item.type === 'expense' && item.category === budget.category).reduce((sum, item) => sum + Number(item.amount), 0); return `<div class="budget-mini"><div class="mini-budget-top"><span class="category-bubble">${esc(emojiOf(budget.category))}</span><div class="mini-budget-name"><b>${esc(budget.category)}</b><span>${escMoney(spent)} dari ${escMoney(budget.amount)}</span></div><span class="budget-percent">${Math.round(spent / budget.amount * 100)}%</span></div>${progress(spent, budget.amount)}</div>`; }).join('')}</div>` : emptyInline('target', 'Belum ada anggaran bulan ini.', 'navigate-planning', 'Atur anggaran')}</section></div>
+  <div class="lower-grid"><section class="panel recent-panel"><div class="panel-heading"><div><h3>Transaksi terbaru</h3><p>Yang terakhir kamu catat</p></div><button class="link-button" data-action="navigate" data-page="transactions">Semua →</button></div>${recent.length ? transactionRows(recent, true) : emptyStateMarkup('Masih kosong', 'Catat jajan pertamamu, biar ketahuan uangnya lari ke mana.', 'Catat transaksi', 'new-transaction')}</section>
+  <section class="panel wallets-preview"><div class="panel-heading"><div><h3>Dompetmu</h3><p>${data.wallets.length} dompet</p></div><button class="circle-link" data-action="navigate" data-page="wallets" aria-label="Buka dompet">→</button></div>${data.wallets.length ? `<div class="wallet-mini-list">${data.wallets.slice(0, 4).map((wallet) => `<div class="wallet-mini"><span class="wallet-dot" style="background:${esc(wallet.color)}">${walletEmoji[wallet.type] || '👛'}</span><span><b>${esc(wallet.name)}</b><small>${esc(wallet.type)}</small></span><strong>${escMoney(balances[wallet.id] || 0)}</strong></div>`).join('')}</div>` : emptyInline('wallet', 'Tambahkan dompet untuk mulai.', 'new-wallet', 'Tambah dompet')}</section></div><section class="panel dashboard-goals"><div class="panel-heading"><div><h3>Target tabungan</h3><p>${data.goals.length ? `${data.goals.length} target aktif` : 'Konser, gadget, atau dana darurat?'}</p></div><button class="circle-link" data-action="navigate" data-page="planning" aria-label="Buka target">→</button></div>${data.goals.length ? `<div class="dashboard-goal-list">${data.goals.slice(0, 3).map((goal) => { const saved = goalSaved(goal); return `<div class="dashboard-goal"><div><b>${esc(goal.name)}</b><span>${escMoney(saved)} dari ${escMoney(goal.target)}</span></div><strong>${goal.target ? Math.min(100, Math.round(saved / goal.target * 100)) : 0}%</strong>${progress(saved, goal.target, '#8b6cff')}</div>`; }).join('')}</div>` : emptyInline('target', 'Belum ada target tabungan.', 'new-goal', 'Buat target')}</section>`;
 }
 
 function transactionsPage() {
@@ -179,32 +217,49 @@ function walletsPage() {
 }
 function planningPage() {
   return `${sectionHeading('RENCANA BULANAN', 'Anggaran & target', 'Buat batas pengeluaran dan sisihkan uang untuk tujuanmu.', 'Tambah anggaran', 'new-budget')}<div class="planning-grid"><section class="panel planning-panel"><div class="panel-heading budget-panel-heading"><div><h3>Anggaran kategori</h3><p>Periode <span data-budget-period>${esc(monthLabel(budgetMonth))}</span></p></div><div class="budget-panel-actions"><label class="month-picker">Pilih bulan<input type="month" data-budget-month aria-label="Pilih bulan anggaran" value="${esc(budgetMonth)}"></label><button class="icon-button plain-icon" data-action="new-budget" aria-label="Tambah anggaran">${ico('plus', 17)}</button></div></div><div data-budget-items>${budgetListMarkup()}</div><button class="dashed-add" data-action="new-budget">${ico('plus', 16)} Tambah kategori anggaran</button></section>
-  <section class="panel goals-panel"><div class="panel-heading"><div><h3>Target tabungan</h3><p>Setiap langkah kecil berarti</p></div><button class="icon-button plain-icon" data-action="new-goal">${ico('plus', 17)}</button></div>${data.goals.length ? `<div class="goal-list">${data.goals.map((goal) => { const saved = goalSaved(goal); const pct = goal.target ? Math.min(100, Math.round(saved / goal.target * 100)) : 0; return `<article class="goal-card"><div class="goal-card-top"><span class="goal-icon">🎯</span><span class="goal-status">${pct >= 100 ? 'Tercapai' : `${pct}% terkumpul`}</span><button class="tiny-delete" title="Hapus target" data-action="delete-goal" data-id="${esc(goal.id)}">${ico('trash', 14)}</button></div><h4>${esc(goal.name)}</h4><div class="goal-values"><b>${escMoney(saved)}</b><span>dari ${escMoney(goal.target)}</span></div>${progress(saved, goal.target, '#57bba2')}<div class="goal-foot"><span>${goal.deadline ? `Target ${esc(formatDate(goal.deadline, { year: 'numeric' }))}` : 'Tidak ada tenggat'}</span><button data-action="contribute-goal" data-id="${esc(goal.id)}">Tambah kontribusi ${ico('plus', 12)}</button></div></article>`; }).join('')}</div>` : emptyStateMarkup('Apa yang ingin kamu capai?', 'Buat target tabungan untuk liburan, dana darurat, atau rencana lainnya.', 'Buat target', 'new-goal')}<button class="dashed-add" data-action="new-goal">${ico('plus', 16)} Buat target tabungan</button></section></div>`;
+  <section class="panel goals-panel"><div class="panel-heading"><div><h3>Target tabungan</h3><p>Setiap langkah kecil berarti</p></div><button class="icon-button plain-icon" data-action="new-goal">${ico('plus', 17)}</button></div>${data.goals.length ? `<div class="goal-list">${data.goals.map((goal) => { const saved = goalSaved(goal); const pct = goal.target ? Math.min(100, Math.round(saved / goal.target * 100)) : 0; return `<article class="goal-card"><div class="goal-card-top"><span class="goal-icon">🎯</span><span class="goal-status">${pct >= 100 ? 'Tercapai' : `${pct}% terkumpul`}</span><button class="tiny-delete" title="Ubah target" aria-label="Ubah target" data-action="edit-goal" data-id="${esc(goal.id)}">${ico('edit', 14)}</button><button class="tiny-delete" title="Hapus target" data-action="delete-goal" data-id="${esc(goal.id)}">${ico('trash', 14)}</button></div><h4>${esc(goal.name)}</h4><div class="goal-values"><b>${escMoney(saved)}</b><span>dari ${escMoney(goal.target)}</span></div>${progress(saved, goal.target, '#57bba2')}<div class="goal-foot"><span>${goal.deadline ? `Target ${esc(formatDate(goal.deadline, { year: 'numeric' }))}` : 'Tidak ada tenggat'}</span><button data-action="contribute-goal" data-id="${esc(goal.id)}">Tambah kontribusi ${ico('plus', 12)}</button></div></article>`; }).join('')}</div>` : emptyStateMarkup('Apa yang ingin kamu capai?', 'Buat target tabungan untuk liburan, dana darurat, atau rencana lainnya.', 'Buat target', 'new-goal')}<button class="dashed-add" data-action="new-goal">${ico('plus', 16)} Buat target tabungan</button></section></div>`;
 }
 function budgetListMarkup() {
   const budgets = data.budgets.filter((item) => item.month === budgetMonth);
   if (!budgets.length) return emptyStateMarkup('Belum ada anggaran', `Belum ada batas pengeluaran untuk ${monthLabel(budgetMonth)}.`, 'Atur anggaran', 'new-budget');
-  return `<div class="planning-list">${budgets.map((budget) => { const spent = data.transactions.filter((item) => item.type === 'expense' && item.category === budget.category && monthKey(item.date) === budget.month).reduce((sum, item) => sum + Number(item.amount), 0); const remaining = budget.amount - spent; return `<div class="budget-row"><div class="budget-row-top"><span class="category-bubble">${categoryEmoji[budget.category] || '✦'}</span><div class="budget-row-info"><b>${esc(budget.category)}</b><small>${spent > budget.amount ? `Melebihi ${escMoney(Math.abs(remaining))}` : `Sisa ${escMoney(remaining)}`}</small></div><strong>${escMoney(budget.amount)}</strong><button class="tiny-delete" title="Hapus anggaran" data-action="delete-budget" data-id="${esc(budget.id)}">${ico('trash', 14)}</button></div>${progress(spent, budget.amount)}<div class="budget-row-foot"><span>${escMoney(spent)} terpakai</span><span class="${remaining < 0 ? 'negative-text' : ''}">${Math.min(100, Math.round(spent / budget.amount * 100))}%</span></div></div>`; }).join('')}</div>`;
+  return `<div class="planning-list">${budgets.map((budget) => { const spent = data.transactions.filter((item) => item.type === 'expense' && item.category === budget.category && monthKey(item.date) === budget.month).reduce((sum, item) => sum + Number(item.amount), 0); const remaining = budget.amount - spent; return `<div class="budget-row"><div class="budget-row-top"><span class="category-bubble">${esc(emojiOf(budget.category))}</span><div class="budget-row-info"><b>${esc(budget.category)}</b><small>${spent > budget.amount ? `Melebihi ${escMoney(Math.abs(remaining))}` : `Sisa ${escMoney(remaining)}`}</small></div><strong>${escMoney(budget.amount)}</strong><button class="tiny-delete" title="Hapus anggaran" data-action="delete-budget" data-id="${esc(budget.id)}">${ico('trash', 14)}</button></div>${progress(spent, budget.amount)}<div class="budget-row-foot"><span>${escMoney(spent)} terpakai</span><span class="${remaining < 0 ? 'negative-text' : ''}">${Math.min(100, Math.round(spent / budget.amount * 100))}%</span></div></div>`; }).join('')}</div>`;
 }
 function categoriesPage() {
-  return `${sectionHeading('PENGELOMPOKAN TRANSAKSI', 'Kategori', 'Kelola kategori untuk menjaga catatan dan laporan tetap rapi.', 'Kategori baru', 'new-category')}<div class="category-manager-grid">${['expense', 'income'].map((type) => `<section class="panel category-manager"><div class="panel-heading"><div><h3>${type === 'expense' ? 'Pengeluaran' : 'Pemasukan'}</h3><p>${data.categories[type].length} kategori</p></div></div><div class="managed-category-list">${data.categories[type].map((category) => `<div class="managed-category"><span class="category-bubble">${categoryEmoji[category.name] || '✦'}</span><b>${esc(category.name)}</b>${category.builtIn ? '<small>Bawaan</small>' : ''}<div class="row-actions"><button data-action="edit-category" data-id="${esc(category.id)}" title="Ubah kategori">${ico('edit', 14)}</button><button data-action="delete-category" data-id="${esc(category.id)}" title="Hapus kategori">${ico('trash', 14)}</button></div></div>`).join('')}</div><button class="dashed-add" data-action="new-category" data-type="${type}">${ico('plus', 16)} Tambah kategori ${type === 'expense' ? 'pengeluaran' : 'pemasukan'}</button></section>`).join('')}</div>`;
+  return `${sectionHeading('PENGELOMPOKAN TRANSAKSI', 'Kategori', 'Kelola kategori untuk menjaga catatan dan laporan tetap rapi.', 'Kategori baru', 'new-category')}<div class="category-manager-grid">${['expense', 'income'].map((type) => `<section class="panel category-manager"><div class="panel-heading"><div><h3>${type === 'expense' ? 'Pengeluaran' : 'Pemasukan'}</h3><p>${data.categories[type].length} kategori</p></div></div><div class="managed-category-list">${data.categories[type].map((category) => `<div class="managed-category"><span class="category-bubble">${esc(emojiOf(category.name, type))}</span><b>${esc(category.name)}</b>${category.builtIn ? '<small>Bawaan</small>' : ''}<div class="row-actions"><button data-action="edit-category" data-id="${esc(category.id)}" title="Ubah kategori">${ico('edit', 14)}</button><button data-action="delete-category" data-id="${esc(category.id)}" title="Hapus kategori">${ico('trash', 14)}</button></div></div>`).join('')}</div><button class="dashed-add" data-action="new-category" data-type="${type}">${ico('plus', 16)} Tambah kategori ${type === 'expense' ? 'pengeluaran' : 'pemasukan'}</button></section>`).join('')}</div>`;
 }
 function schedulePage() {
-  const due = data.recurring.filter((item) => item.nextDate <= todayISO()).length;
+  const due = data.recurring.filter((item) => item.nextDate <= today).length;
   return `${sectionHeading('CATAT MANUAL, TETAP TERKENDALI', 'Transaksi terjadwal', 'Atur transaksi berulang dan catat saat sudah jatuh tempo.', 'Jadwal baru', 'new-recurring')}<div class="schedule-banner"><div class="schedule-banner-icon">${ico('calendar', 20)}</div><div><b>${due ? `${due} jadwal siap dicatat` : 'Jadwal tetap dalam kendalimu'}</b><p>Transaksi berulang baru dicatat saat kamu memilih “Catat yang jatuh tempo”.</p></div><button class="primary-button" data-action="process-due">${ico('check', 16)} Catat yang jatuh tempo</button></div><section class="panel schedule-panel"><div class="panel-heading"><div><h3>Jadwal aktif</h3><p>${data.recurring.length} transaksi berulang</p></div></div>${data.recurring.length ? `<div class="schedule-list">${[...data.recurring].sort((a, b) => a.nextDate.localeCompare(b.nextDate)).map((item) => `<div class="schedule-item"><div class="schedule-icon ${esc(item.type)}">${ico(item.type === 'income' ? 'down' : 'up', 18)}</div><div class="schedule-main"><b>${esc(item.category)}</b><span>${esc(item.note || `${types[item.type]} · ${walletName(item.walletId)}`)}</span></div><div class="schedule-frequency"><b>${item.frequency === 'monthly' ? 'Bulanan' : item.frequency === 'weekly' ? 'Mingguan' : 'Tahunan'}</b><span>Berikutnya ${esc(formatDate(item.nextDate, { year: 'numeric' }))}</span></div><strong class="amount ${esc(item.type)}">${item.type === 'income' ? '+' : '−'}${escMoney(item.amount)}</strong><button class="row-action-single" data-action="delete-recurring" data-id="${esc(item.id)}">${ico('trash', 15)}</button></div>`).join('')}</div>` : emptyStateMarkup('Belum ada jadwal berulang', 'Jadwalkan gaji, tagihan bulanan, atau transaksi rutin lainnya.', 'Buat jadwal', 'new-recurring')}</section><p class="schedule-note">${ico('help', 14)} Jadwal tersimpan bersama datamu. Pengingat tidak dikirim ke notifikasi ponsel.</p>`;
 }
-function reportPage() {
+function reportModel() {
   const from = reportRange === 'month' ? `${reportMonth}-01` : reportRange === 'all' ? '0000-00-00' : reportStart;
-  const to = reportRange === 'month' ? (reportMonth === todayMonth ? todayISO() : lastDayOfMonth(reportMonth)) : reportRange === 'all' ? '9999-99-99' : reportEnd;
-  const rangeValid = reportRange !== 'custom' || (validDate(reportStart) && validDate(reportEnd) && reportStart <= reportEnd);
-  const rows = rangeValid ? data.transactions.filter((item) => item.date >= from && item.date <= to) : [];
+  const to = reportRange === 'month' ? lastDayOfMonth(reportMonth) : reportRange === 'all' ? '9999-99-99' : reportEnd;
+  const valid = reportRange !== 'custom' || (validDate(reportStart) && validDate(reportEnd) && reportStart <= reportEnd);
+  const rows = valid ? data.transactions.filter((item) => item.date >= from && item.date <= to) : [];
+  const dateText = reportRange === 'month' ? `${reportMonth === todayMonth ? 'Bulan ini · ' : ''}${monthLabel(reportMonth)}` : reportRange === 'all' ? 'Seluruh transaksi' : valid ? `${formatDate(from)} – ${formatDate(to)}` : 'Periksa rentang tanggal';
+  return { rows, valid, dateText };
+}
+function reportResults({ rows }) {
   const income = rows.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0);
   const expense = rows.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0);
-  const grouped = Object.entries(rows.filter((item) => item.type === 'expense').reduce((result, item) => { result[item.category || 'Lainnya'] = (result[item.category || 'Lainnya'] || 0) + Number(item.amount); return result; }, {})).sort((a, b) => b[1] - a[1]);
+  const grouped = Object.entries(rows.filter((item) => item.type === 'expense').reduce((result, item) => { const key = item.category || 'Lainnya'; result[key] = (result[key] || 0) + Number(item.amount); return result; }, Object.create(null))).sort((a, b) => b[1] - a[1]);
   const months = [...new Set(rows.map((item) => monthKey(item.date)))].sort().reverse();
   const max = grouped[0]?.[1] || 1;
-  const dateText = reportRange === 'month' ? `${reportMonth === todayMonth ? 'Bulan ini · ' : ''}${monthLabel(reportMonth)}` : reportRange === 'all' ? 'Seluruh transaksi' : rangeValid ? `${formatDate(from)} — ${formatDate(to)}` : 'Periksa rentang tanggal';
-  return `${sectionHeading('LIHAT GAMBAR BESAR', 'Laporan keuangan', 'Pahami pola pemasukan dan pengeluaranmu.', 'Ekspor CSV', 'export-csv', 'file')}<section class="panel report-filter"><div class="range-switch"><button data-action="report-current-month" class="${reportRange === 'month' && reportMonth === todayMonth ? 'selected' : ''}">Bulan ini</button><button data-action="report-month" class="${reportRange === 'month' && reportMonth !== todayMonth ? 'selected' : ''}">Pilih bulan</button><button data-action="report-custom" class="${reportRange === 'custom' ? 'selected' : ''}">Rentang tanggal</button><button data-action="report-all" class="${reportRange === 'all' ? 'selected' : ''}">Semua waktu</button></div>${reportRange === 'month' ? `<label class="month-picker">Bulan laporan<input type="month" data-report-month aria-label="Pilih bulan laporan" value="${esc(reportMonth)}"></label>` : ''}${reportRange === 'custom' ? `<div class="range-inputs"><label>Dari<input type="date" data-report-start value="${esc(reportStart)}" required></label><span>—</span><label>Sampai<input type="date" data-report-end value="${esc(reportEnd)}" required></label></div>` : ''}<span class="report-date">${esc(dateText)}</span>${reportRange === 'custom' && !rangeValid ? '<span class="report-range-error" role="status">Tanggal awal harus lebih awal dari tanggal akhir.</span>' : ''}</section><div class="report-stats"><div class="report-stat">${statIcon('income')}<div><small>Total pemasukan</small><strong>${escMoney(income)}</strong></div></div><div class="report-stat">${statIcon('expense')}<div><small>Total pengeluaran</small><strong>${escMoney(expense)}</strong></div></div><div class="report-stat">${statIcon('transfer')}<div><small>Selisih</small><strong class="${income - expense < 0 ? 'negative-text' : 'positive-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</strong></div></div></div><div class="reports-grid"><section class="panel category-report"><div class="panel-heading"><div><h3>Pengeluaran per kategori</h3><p>${grouped.length} kategori dalam periode ini</p></div></div>${grouped.length ? `<div class="category-bars">${grouped.map(([category, amount]) => `<div class="category-report-row"><span class="category-bubble">${categoryEmoji[category] || '✦'}</span><b>${esc(category)}</b><div class="category-bar-wrap">${progress(amount, max, '#627bd6')}</div><strong>${escMoney(amount)}</strong><small>${expense ? Math.round(amount / expense * 100) : 0}%</small></div>`).join('')}</div>` : emptyInline('chart', 'Belum ada pengeluaran di periode ini.', 'navigate-transactions', 'Lihat transaksi')}</section><section class="panel monthly-report"><div class="panel-heading"><div><h3>Rincian per bulan</h3><p>Rekap transaksi berdasarkan bulan</p></div></div>${months.length ? `<div class="monthly-list">${months.slice(0, 6).map((month) => { const subset = rows.filter((item) => monthKey(item.date) === month); const inc = subset.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0); const exp = subset.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0); return `<div class="month-report-row"><span>${esc(monthLabel(month))}</span><div><small>Pemasukan</small><b class="positive-text">+${escMoney(inc)}</b></div><div><small>Pengeluaran</small><b class="negative-text">−${escMoney(exp)}</b></div><strong class="${inc - exp < 0 ? 'negative-text' : 'positive-text'}">${inc - exp < 0 ? '−' : '+'}${escMoney(Math.abs(inc - exp))}</strong></div>`; }).join('')}</div>` : emptyInline('chart', 'Tambahkan transaksi untuk melihat laporan.', 'navigate-transactions', 'Lihat transaksi')}</section></div><section class="panel report-transactions"><div class="panel-heading"><div><h3>Transaksi dalam periode</h3><p>${rows.length} baris · transfer tidak masuk hitungan pemasukan/pengeluaran</p></div><button class="link-button" data-action="export-csv">${ico('download', 15)} Unduh CSV</button></div>${rows.length ? transactionRows([...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), true, false) : '<p class="report-empty-text">Belum ada transaksi untuk periode ini.</p>'}</section>`;
+  return `<div class="report-stats"><div class="report-stat">${statIcon('income')}<div><small>Total masuk</small><strong>${escMoney(income)}</strong></div></div><div class="report-stat">${statIcon('expense')}<div><small>Total keluar</small><strong>${escMoney(expense)}</strong></div></div><div class="report-stat">${statIcon('transfer')}<div><small>Selisih</small><strong class="${income - expense < 0 ? 'negative-text' : 'positive-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</strong></div></div></div><div class="reports-grid"><section class="panel category-report"><div class="panel-heading"><div><h3>Paling boros di mana?</h3><p>${grouped.length} kategori dalam periode ini</p></div></div>${grouped.length ? `<div class="category-bars">${grouped.map(([category, amount]) => `<div class="category-report-row"><span class="category-bubble">${esc(emojiOf(category))}</span><b>${esc(category)}</b><div class="category-bar-wrap">${progress(amount, max, '#8b6cff')}</div><strong>${escMoney(amount)}</strong><small>${expense ? Math.round(amount / expense * 100) : 0}%</small></div>`).join('')}</div>` : emptyInline('chart', 'Belum ada pengeluaran di periode ini.', 'navigate-transactions', 'Lihat transaksi')}</section><section class="panel monthly-report"><div class="panel-heading"><div><h3>Rincian per bulan</h3><p>Rekap per bulan</p></div></div>${months.length ? `<div class="monthly-list">${months.slice(0, 6).map((month) => { const subset = rows.filter((item) => monthKey(item.date) === month); const inc = subset.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0); const exp = subset.filter((item) => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount), 0); return `<div class="month-report-row"><span>${esc(monthLabel(month))}</span><div><small>Masuk</small><b class="positive-text">+${escMoney(inc)}</b></div><div><small>Keluar</small><b class="negative-text">−${escMoney(exp)}</b></div><strong class="${inc - exp < 0 ? 'negative-text' : 'positive-text'}">${inc - exp < 0 ? '−' : '+'}${escMoney(Math.abs(inc - exp))}</strong></div>`; }).join('')}</div>` : emptyInline('chart', 'Tambahkan transaksi untuk melihat laporan.', 'navigate-transactions', 'Lihat transaksi')}</section></div><section class="panel report-transactions"><div class="panel-heading"><div><h3>Transaksi dalam periode</h3><p>${rows.length} baris · transfer tidak dihitung masuk/keluar</p></div><button class="link-button" data-action="export-csv">${ico('download', 15)} Unduh CSV</button></div>${rows.length ? transactionRows([...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8), true, false) : '<p class="report-empty-text">Belum ada transaksi untuk periode ini.</p>'}</section>`;
+}
+function reportPage() {
+  const model = reportModel();
+  return `${sectionHeading('LIHAT GAMBAR BESAR', 'Laporan', 'Pahami pola uang masuk dan keluarmu.', 'Ekspor CSV', 'export-csv', 'file')}<section class="panel report-filter"><div class="range-switch"><button data-action="report-current-month" class="${reportRange === 'month' && reportMonth === todayMonth ? 'selected' : ''}">Bulan ini</button><button data-action="report-month" class="${reportRange === 'month' && reportMonth !== todayMonth ? 'selected' : ''}">Pilih bulan</button><button data-action="report-custom" class="${reportRange === 'custom' ? 'selected' : ''}">Rentang</button><button data-action="report-all" class="${reportRange === 'all' ? 'selected' : ''}">Semua</button></div>${reportRange === 'month' ? `<label class="month-picker">Bulan laporan<input type="month" data-report-month aria-label="Pilih bulan laporan" value="${esc(reportMonth)}"></label>` : ''}${reportRange === 'custom' ? `<div class="range-inputs"><label>Dari<input type="date" data-report-start value="${esc(reportStart)}" required></label><span>–</span><label>Sampai<input type="date" data-report-end value="${esc(reportEnd)}" required></label></div>` : ''}<span class="report-date" data-report-date>${esc(model.dateText)}</span><span class="report-range-error" role="status" data-report-error ${model.valid ? 'hidden' : ''}>Isi kedua tanggal, dan tanggal awal harus lebih dulu.</span></section><div data-report-results>${reportResults(model)}</div>`;
+}
+function refreshReport() {
+  const results = $('[data-report-results]');
+  if (!results) return;
+  const model = reportModel();
+  results.innerHTML = reportResults(model);
+  $('[data-report-date]').textContent = model.dateText;
+  $('[data-report-error]').hidden = model.valid;
+  $('[data-action="report-current-month"]').classList.toggle('selected', reportRange === 'month' && reportMonth === todayMonth);
+  $('[data-action="report-month"]').classList.toggle('selected', reportRange === 'month' && reportMonth !== todayMonth);
 }
 
 const googleIcon = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -213,7 +268,7 @@ const avatar = (user) => (user.photoURL
   : `<span class="avatar">${esc((user.displayName || user.email || '?').slice(0, 1).toUpperCase())}</span>`);
 function accountButton() {
   if (account.status === 'user') return `<button class="account-button" data-action="account" title="Akun">${avatar(account.user)}<span class="account-label">${esc((account.user.displayName || 'Akun').split(' ')[0])}</span></button>`;
-  return `<button class="account-button" data-action="sign-in" title="Masuk dengan Google">${googleIcon}<span class="account-label">Masuk dengan Google</span></button>`;
+  return `<button class="account-button" data-action="sign-in" title="Masuk dengan Google">${googleIcon}<span class="account-label">Masuk</span></button>`;
 }
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const storageNote = () => {
@@ -221,40 +276,49 @@ const storageNote = () => {
   return navigator.onLine ? 'Data tersimpan di akun Google-mu' : 'Offline · disinkronkan nanti';
 };
 
+const brand = '<div class="brand"><img class="brand-mark" src="../icon.svg" alt=""><span>sakuin<span class="brand-dot">.</span></span></div>';
+
 function appMarkup() {
   const title = nav.find(([id]) => id === page)?.[1] || 'Ringkasan';
-  const jakartaDate = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' }).format(new Date());
+  const dateText = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const pageContent = ({ dashboard, transactions: transactionsPage, wallets: walletsPage, planning: planningPage, categories: categoriesPage, schedule: schedulePage, reports: reportPage })[page]();
-  return `<aside class="sidebar"><div class="brand"><div class="brand-mark"><span>r</span></div><span>ruang<span class="brand-dot">.</span></span></div><div class="side-label">RUANG KERJAMU</div><nav class="side-nav">${nav.map(([id, label, icon]) => `<button class="nav-item ${page === id ? 'active' : ''}" data-action="navigate" data-page="${id}">${ico(icon, 18)}<span>${label}</span>${id === 'schedule' && data.recurring.some((item) => item.nextDate <= todayISO()) ? '<i class="nav-dot"></i>' : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="sidebar-tip"><div class="tip-icon">${ico('spark', 16)}</div><b>Pelan-pelan aja,</b><span>yang penting konsisten.</span><div class="tip-lines"><i></i><i></i><i></i></div></div><div class="privacy-note"><span class="privacy-lock">⌑</span> ${storageNote()}</div>${isStandalone() ? '' : `<button class="install-button" data-action="install">${ico('download', 14)} Pasang aplikasi</button>`}<div class="sidebar-utilities"><button data-action="export-json">${ico('download', 14)} Backup JSON</button><label>${ico('file', 14)} Pulihkan<input id="restore-input" type="file" accept="application/json,.json"></label></div></div></aside><button class="scrim" data-action="close-menu" aria-label="Tutup menu"></button><main class="main-area"><header class="topbar"><div class="topbar-left"><button class="mobile-menu-button" data-action="open-menu" aria-label="Buka menu">${ico('more', 22)}</button><div><div class="breadcrumb">Keuangan pribadi <span>/</span> <b>${esc(title)}</b></div><h1>${page === 'dashboard' ? 'Hai, selamat datang 👋' : esc(title)}</h1></div></div><div class="top-actions"><span class="date-pill">${ico('calendar', 15)}${esc(jakartaDate)}</span><button class="icon-button help-button" data-action="help" title="Cara kerja Ruang">${ico('help', 18)}</button>${accountButton()}<button class="primary-button" data-action="new-transaction">${ico('plus', 17)} Catat transaksi</button></div></header>${storageError ? `<div class="storage-alert"><span>⚠</span><div><b>Penyimpanan lokal bermasalah</b><p>${esc(storageError)} Ekspor backup sebelum memuat ulang halaman.</p></div><button data-action="dismiss-storage">${ico('close', 16)}</button></div>` : ''}${notice ? `<div class="storage-alert" role="status"><span>ⓘ</span><div><b>${esc(notice.title)}</b><p>${esc(notice.text)}</p></div><button data-action="dismiss-notice" aria-label="Tutup">${ico('close', 16)}</button></div>` : ''}<div class="page-content">${pageContent}</div><footer class="app-footer"><span>Ruang · Keuangan pribadi</span><span>Zona waktu Asia/Jakarta <i>·</i> Mata uang Rupiah</span></footer></main><div class="quick-actions"><button class="quick-out" data-action="new-expense">${ico('up', 17)} Pengeluaran</button><button class="quick-in" data-action="new-income">${ico('down', 17)} Pemasukan</button><button class="quick-transfer" data-action="new-transfer">${ico('transfer', 17)} Transfer</button></div><div id="modal-root"></div><div id="toast" class="toast"></div>`;
+  const firstName = account.status === 'user' ? (account.user.displayName || '').split(' ')[0] : '';
+  const dueCount = data.recurring.filter((item) => item.nextDate <= today).length;
+  const tab = (id, label, icon) => `<button class="tab ${page === id ? 'active' : ''}" data-action="navigate" data-page="${id}">${ico(icon, 20)}<span>${label}</span></button>`;
+  const dark = currentTheme() === 'dark';
+  return `<aside class="sidebar">${brand}<nav class="side-nav">${nav.map(([id, label, icon]) => `<button class="nav-item ${page === id ? 'active' : ''}" data-action="navigate" data-page="${id}">${ico(icon, 18)}<span>${label}</span>${id === 'schedule' && dueCount ? '<i class="nav-dot"></i>' : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="privacy-note">🔒 ${storageNote()}</div>${isStandalone() ? '' : `<button class="install-button" data-action="install">${ico('download', 14)} Pasang aplikasi</button>`}<div class="sidebar-utilities"><button data-action="export-json">${ico('download', 14)} Backup</button><label>${ico('file', 14)} Pulihkan<input id="restore-input" type="file" accept="application/json,.json"></label></div><div class="sidebar-links">${account.status === 'user' ? '' : '<button data-action="wipe-local">Hapus semua data</button>'}<a href="../privacy.html">Kebijakan privasi</a></div></div></aside><button class="scrim" data-action="close-menu" aria-label="Tutup menu"></button><main class="main-area"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="../icon.svg" alt=""><div><div class="breadcrumb">${esc(dateText)}</div><h1>${page === 'dashboard' ? `Halo${firstName ? `, ${esc(firstName)}` : ''}! 👋` : esc(title)}</h1></div></div><div class="top-actions"><button class="icon-button" data-action="toggle-theme" title="${dark ? 'Mode terang' : 'Mode gelap'}" aria-label="${dark ? 'Mode terang' : 'Mode gelap'}">${dark ? '☀️' : '🌙'}</button>${accountButton()}<button class="primary-button add-button" data-action="new-transaction">${ico('plus', 17)} Catat transaksi</button></div></header>${storageError ? `<div class="storage-alert"><span>⚠</span><div><b>Penyimpanan bermasalah</b><p>${esc(storageError)} Ekspor backup sebelum memuat ulang halaman.</p></div><button data-action="dismiss-storage" aria-label="Tutup">${ico('close', 16)}</button></div>` : ''}${notice ? `<div class="storage-alert" role="status"><span>ⓘ</span><div><b>${esc(notice.title)}</b><p>${esc(notice.text)}</p></div><button data-action="dismiss-notice" aria-label="Tutup">${ico('close', 16)}</button></div>` : ''}<div class="page-content">${pageContent}</div><footer class="app-footer"><span>Sakuin · biar gak boncos</span><a href="../privacy.html">Privasi</a></footer></main><nav class="tabbar" aria-label="Navigasi utama">${tab('dashboard', 'Beranda', 'home')}${tab('transactions', 'Transaksi', 'transfer')}<button class="tab-add" data-action="new-transaction" aria-label="Catat transaksi">${ico('plus', 26)}</button>${tab('planning', 'Anggaran', 'target')}<button class="tab ${['wallets', 'categories', 'schedule', 'reports'].includes(page) ? 'active' : ''}" data-action="open-menu">${ico('more', 20)}<span>Lainnya</span></button></nav><div id="modal-root"></div>`;
 }
 
-function modalHeader(title) { return `<div class="modal-header"><div><span class="eyebrow">RUANG · KEUANGAN PRIBADI</span><h2>${esc(title)}</h2></div><button class="icon-button" data-action="close-modal" aria-label="Tutup">${ico('close', 19)}</button></div>`; }
+function modalHeader(title) { return `<div class="modal-header"><div><span class="eyebrow">SAKUIN</span><h2>${esc(title)}</h2></div><button class="icon-button" data-action="close-modal" aria-label="Tutup">${ico('close', 19)}</button></div>`; }
 function walletOptions(selected, omit = '') { return data.wallets.filter((wallet) => wallet.id !== omit).map((wallet) => `<option value="${esc(wallet.id)}" ${wallet.id === selected ? 'selected' : ''}>${esc(wallet.name)}</option>`).join(''); }
-function field(label, control, extra = '') { return `<label class="field-label">${label}${extra}${control}</label>`; }
+function field(label, control, extra = '') { return `<label class="field-label"><span>${label}${extra}</span>${control}</label>`; }
 function transactionModal(item = null, initialType = 'expense') {
   const type = item?.type || initialType;
   const categories = data.categories[type === 'income' ? 'income' : 'expense'].map((entry) => entry.name);
-  const category = categories.includes(item?.category) ? item.category : (type === 'income' ? 'Gaji' : 'Makanan');
+  const preferred = type === 'income' ? 'Gaji' : 'Makanan';
+  const category = categories.includes(item?.category) ? item.category : categories.includes(preferred) ? preferred : categories[0];
   const source = item?.fromWalletId || item?.walletId || data.wallets[0]?.id || '';
   const target = item?.toWalletId || data.wallets.find((wallet) => wallet.id !== source)?.id || '';
-  return `<form class="form-body" data-form="transaction" data-id="${esc(item?.id || '')}" novalidate>${!data.wallets.length ? '<div class="transfer-hint">Tambahkan dompet terlebih dahulu. <button type="button" data-action="new-wallet">Buat dompet</button></div>' : ''}<div class="type-tabs">${['expense', 'income', 'transfer'].map((value) => `<button type="button" class="${type === value ? `chosen ${value}` : ''}" data-action="set-transaction-type" data-type="${value}">${types[value]}</button>`).join('')}</div><input type="hidden" name="type" value="${type}">${field('Nominal', `<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" value="${item ? esc(item.amount) : ''}" placeholder="0" required autofocus></div>`)}${field('Nama / deskripsi', `<input name="description" type="text" maxlength="80" value="${esc(item?.description || (item?.type === 'transfer' ? 'Transfer dana' : item?.note || item?.category || ''))}" placeholder="Contoh: Belanja bulanan" required>`)}<div class="form-two-col">${field('Tanggal', `<input name="date" type="date" value="${esc(item?.date || todayISO())}" required>`)}${field(type === 'transfer' ? 'Tujuan' : 'Kategori', type === 'transfer' ? `<select name="toWalletId">${walletOptions(target, source)}</select>` : `<select name="category">${categories.map((option) => `<option ${category === option ? 'selected' : ''}>${esc(option)}</option>`).join('')}</select>`)}</div>${field(type === 'transfer' ? 'Dari dompet' : 'Dompet', `<select name="walletId" required>${walletOptions(source)}</select>`)}${type === 'transfer' ? field('Biaya transfer', `<div class="money-input"><span>Rp</span><input name="feeAmount" type="text" inputmode="numeric" value="${item?.feeAmount ? esc(item.feeAmount) : ''}" placeholder="0"></div>`, '<span class="optional-label">Opsional · dicatat sebagai pengeluaran</span>') : ''}${field('Catatan', `<input name="note" type="text" maxlength="120" value="${esc(item?.note || '')}" placeholder="Tulis catatan singkat...">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? `<div class="transfer-hint">↔ Transfer pokok tidak mengubah pemasukan atau pengeluaran.${item?.goalId ? ` Kontribusi untuk “${esc(data.goals.find((goal) => goal.id === item.goalId)?.name || '')}”.` : ''}</div>` : ''}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button" type="submit">${item?.id ? 'Simpan perubahan' : 'Simpan transaksi'}</button></div></form>`;
+  const amountChips = `<div class="amount-chips">${[10000, 20000, 50000, 100000].map((value) => `<button type="button" data-action="quick-amount" data-value="${value}">+${value / 1000}rb</button>`).join('')}</div>`;
+  const categoryChips = `<fieldset class="chip-field"><legend>Kategori</legend><div class="chips">${categories.map((name) => `<label class="chip"><input type="radio" name="category" value="${esc(name)}" ${name === category ? 'checked' : ''}><span>${esc(emojiOf(name, type === 'income' ? 'income' : 'expense'))} ${esc(name)}</span></label>`).join('')}</div></fieldset>`;
+  return `<form class="form-body" data-form="transaction" data-id="${esc(item?.id || '')}" novalidate>${!data.wallets.length ? '<div class="transfer-hint">Tambahkan dompet terlebih dahulu. <button type="button" data-action="new-wallet">Buat dompet</button></div>' : ''}<div class="type-tabs">${['expense', 'income', 'transfer'].map((value) => `<button type="button" class="${type === value ? `chosen ${value}` : ''}" data-action="set-transaction-type" data-type="${value}">${types[value]}</button>`).join('')}</div><input type="hidden" name="type" value="${type}">${field('Nominal', `<div class="money-input big"><span>Rp</span><input name="amount" type="text" inputmode="numeric" value="${esc(formatDigits(item?.amount))}" placeholder="0" required autofocus></div>`)}${amountChips}${type === 'transfer' ? field('Ke dompet', `<select name="toWalletId">${walletOptions(target, source)}</select>`) : categoryChips}<div class="form-two-col">${field(type === 'transfer' ? 'Dari dompet' : 'Dompet', `<select name="walletId" required>${walletOptions(source)}</select>`)}${field('Tanggal', `<input name="date" type="date" value="${esc(item?.date || todayISO())}" required>`)}</div>${field('Nama', `<input name="description" type="text" maxlength="80" value="${esc(item?.description == null ? (item?.type === 'transfer' ? '' : item?.note || '') : item.description === item.category ? '' : item.description)}" placeholder="${type === 'transfer' ? 'Transfer dana' : 'Contoh: Kopi susu'}">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? field('Biaya transfer', `<div class="money-input"><span>Rp</span><input name="feeAmount" type="text" inputmode="numeric" value="${item?.feeAmount ? esc(formatDigits(item.feeAmount)) : ''}" placeholder="0"></div>`, '<span class="optional-label">Opsional · dicatat sebagai pengeluaran</span>') : ''}${field('Catatan', `<input name="note" type="text" maxlength="120" value="${esc(item?.note || '')}" placeholder="Tulis catatan singkat...">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? `<div class="transfer-hint">↔ Transfer pokok tidak mengubah pemasukan atau pengeluaran.${data.goals.some((goal) => goal.id === item?.goalId) ? ` Kontribusi untuk “${esc(data.goals.find((goal) => goal.id === item.goalId).name)}”.` : ''}</div>` : ''}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button" type="submit">${item?.id ? 'Simpan perubahan' : 'Simpan'}</button></div></form>`;
 }
 function walletModal(item = null) {
-  return `<form class="form-body" data-form="wallet" data-id="${esc(item?.id || '')}">${field('Nama dompet', `<input name="name" maxlength="40" value="${esc(item?.name || '')}" placeholder="Contoh: Tabungan rumah" required autofocus>`)}${field('Jenis dompet', `<select name="type">${['Tunai', 'Rekening bank', 'E-wallet', 'Tabungan', 'Investasi', 'Lainnya'].map((type) => `<option ${item?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select>`)}${field('Saldo awal', `<div class="money-input"><span>Rp</span><input name="initialBalance" type="text" inputmode="numeric" value="${esc(item?.initialBalance ?? '0')}"></div>`, '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan dompet</button></div></form>`;
+  return `<form class="form-body" data-form="wallet" data-id="${esc(item?.id || '')}">${field('Nama dompet', `<input name="name" maxlength="40" value="${esc(item?.name || '')}" placeholder="Contoh: Tabungan rumah" required autofocus>`)}${field('Jenis dompet', `<select name="type">${['Tunai', 'Rekening bank', 'E-wallet', 'Tabungan', 'Investasi', 'Lainnya'].map((type) => `<option ${item?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select>`)}${field('Saldo awal', `<div class="money-input"><span>Rp</span><input name="initialBalance" type="text" inputmode="numeric" value="${esc(formatDigits(item?.initialBalance ?? 0))}"></div>`, '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan dompet</button></div></form>`;
 }
 function budgetModal() {
   const categories = [...new Set([...data.categories.expense.map((item) => item.name), ...data.budgets.map((item) => item.category)])];
   return `<form class="form-body" data-form="budget">${field('Kategori', `<select name="category">${categories.map((category) => `<option>${esc(category)}</option>`).join('')}</select>`)}${field('Batas anggaran', '<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" placeholder="0" required autofocus></div>')}${field('Bulan', `<input name="month" type="month" value="${esc(budgetMonth)}" required>`, '<span class="optional-label">Tahun berikutnya juga bisa dipilih.</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan anggaran</button></div></form>`;
 }
 function goalModal(item = null) {
-  return `<form class="form-body" data-form="goal" data-id="${esc(item?.id || '')}">${field('Nama target', `<input name="name" maxlength="48" value="${esc(item?.name || '')}" placeholder="Contoh: Dana darurat" required autofocus>`)}${field('Nominal target', `<div class="money-input"><span>Rp</span><input name="target" type="text" inputmode="numeric" value="${item ? esc(item.target) : ''}" placeholder="0" required></div>`)}${field('Saldo awal terkumpul', `<div class="money-input"><span>Rp</span><input name="saved" type="text" inputmode="numeric" value="${esc(item?.saved ?? '0')}"></div>`, '<span class="optional-label">Kontribusi berikutnya dicatat sebagai transfer antar dompet</span>')}${field('Tanggal target', `<input name="deadline" type="date" value="${esc(item?.deadline || '')}">`, '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan target</button></div></form>`;
+  return `<form class="form-body" data-form="goal" data-id="${esc(item?.id || '')}">${field('Nama target', `<input name="name" maxlength="48" value="${esc(item?.name || '')}" placeholder="Contoh: Dana darurat" required autofocus>`)}${field('Nominal target', `<div class="money-input"><span>Rp</span><input name="target" type="text" inputmode="numeric" value="${esc(formatDigits(item?.target))}" placeholder="0" required></div>`)}${field('Saldo awal terkumpul', `<div class="money-input"><span>Rp</span><input name="saved" type="text" inputmode="numeric" value="${esc(formatDigits(item?.saved ?? 0))}"></div>`, '<span class="optional-label">Kontribusi berikutnya dicatat sebagai transfer antar dompet</span>')}${field('Tanggal target', `<input name="deadline" type="date" value="${esc(item?.deadline || '')}">`, '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan target</button></div></form>`;
 }
 function recurringModal() {
   return `<form class="form-body" data-form="recurring"><div class="type-tabs compact-tabs"><button type="button" class="chosen expense" data-action="set-recurring-type" data-type="expense">Pengeluaran</button><button type="button" data-action="set-recurring-type" data-type="income">Pemasukan</button></div><input type="hidden" name="type" value="expense">${field('Nominal', '<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" placeholder="0" required autofocus></div>')}<div class="form-two-col">${field('Kategori', `<select name="category">${data.categories.expense.map((category) => `<option ${category.name === 'Tagihan' ? 'selected' : ''}>${esc(category.name)}</option>`).join('')}</select>`)}${field('Frekuensi', '<select name="frequency"><option value="monthly">Bulanan</option><option value="weekly">Mingguan</option><option value="yearly">Tahunan</option></select>')}</div><div class="form-two-col">${field('Dompet', `<select name="walletId">${walletOptions(data.wallets[0]?.id)}</select>`)}${field('Jatuh tempo pertama', `<input name="nextDate" type="date" value="${todayISO()}" required>`)}</div>${field('Catatan', '<input name="note" maxlength="120" placeholder="Contoh: Internet rumah">', '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan jadwal</button></div></form>`;
 }
 function categoryModal(item = null, type = 'expense') {
   const selectedType = item?.type || type;
-  return `<form class="form-body" data-form="category" data-id="${esc(item?.id || '')}"><input type="hidden" name="type" value="${selectedType}">${field('Jenis kategori', `<select name="type" ${item ? 'disabled' : ''}><option value="expense" ${selectedType === 'expense' ? 'selected' : ''}>Pengeluaran</option><option value="income" ${selectedType === 'income' ? 'selected' : ''}>Pemasukan</option></select>`)}${field('Nama kategori', `<input name="name" maxlength="32" value="${esc(item?.name || '')}" placeholder="Contoh: Hewan peliharaan" required autofocus>`)}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan kategori</button></div></form>`;
+  return `<form class="form-body" data-form="category" data-id="${esc(item?.id || '')}"><input type="hidden" name="type" value="${selectedType}">${field('Jenis kategori', `<select name="type" ${item ? 'disabled' : ''}><option value="expense" ${selectedType === 'expense' ? 'selected' : ''}>Pengeluaran</option><option value="income" ${selectedType === 'income' ? 'selected' : ''}>Pemasukan</option></select>`)}${field('Nama kategori', `<input name="name" maxlength="32" value="${esc(item?.name || '')}" placeholder="Contoh: Hewan peliharaan" required autofocus>`)}<fieldset class="chip-field"><legend>Emoji</legend><div class="chips emoji-chips">${[...new Set([item?.emoji || (item ? emojiOf(item.name, item.type) : '✨'), ...emojiChoices])].map((emoji, index) => `<label class="chip"><input type="radio" name="emoji" value="${esc(emoji)}" ${index === 0 ? 'checked' : ''}><span>${esc(emoji)}</span></label>`).join('')}</div></fieldset><div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan kategori</button></div></form>`;
 }
 function restoreModal() {
   const summary = pendingRestore?.summary || {};
@@ -262,7 +326,10 @@ function restoreModal() {
 }
 function accountModal() {
   const { user } = account;
-  return `<div class="form-body"><div class="account-card">${avatar(user)}<div><b>${esc(user.displayName || 'Akun Google')}</b><span>${esc(user.email || '')}</span></div></div><p class="restore-intro">${navigator.onLine ? 'Datamu tersimpan di akun ini dan tersinkron antar perangkat.' : 'Sedang offline. Perubahan dikirim saat online lagi.'}</p><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Tutup</button><button type="button" class="primary-button" data-action="sign-out">Keluar</button></div></div>`;
+  return `<div class="form-body"><div class="account-card">${avatar(user)}<div><b>${esc(user.displayName || 'Akun Google')}</b><span>${esc(user.email || '')}</span></div></div><p class="restore-intro">${navigator.onLine ? 'Datamu tersimpan di akun ini dan tersinkron antar perangkat.' : 'Sedang offline. Perubahan dikirim saat online lagi.'}</p><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Tutup</button><button type="button" class="primary-button" data-action="sign-out">Keluar</button></div><button type="button" class="danger-link" data-action="delete-account-open">Hapus akun & semua data</button></div>`;
+}
+function deleteAccountModal() {
+  return `<div class="form-body"><p class="restore-intro">Semua dompet, transaksi, anggaran, target, dan jadwal di akun <b>${esc(account.user?.email || '')}</b> akan dihapus permanen, begitu juga akun aplikasimu. Ini tidak bisa dibatalkan.</p><p class="restore-intro">Mau simpan salinan dulu? Tutup jendela ini lalu pilih Backup. Setelah menekan tombol di bawah, kamu diminta memilih akun Google yang sama sekali lagi.</p><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button type="button" class="danger-button" data-action="delete-account-confirm">Ya, hapus permanen</button></div></div>`;
 }
 function installModal() {
   return '<div class="form-body"><ul class="install-steps"><li><b>Mac, Safari:</b> menu File → Add to Dock.</li><li><b>Mac atau Windows, Chrome/Edge:</b> klik ikon pasang di ujung kanan bilah alamat.</li><li><b>iPhone atau iPad, Safari:</b> tombol Bagikan → Tambah ke Layar Utama.</li><li><b>Android, Chrome:</b> menu ⋮ → Instal aplikasi.</li></ul></div>';
@@ -271,26 +338,51 @@ function modalMarkup() {
   if (!modal) return '';
   let title = '', body = '';
   if (modal.kind === 'transaction') { title = modal.item?.id ? 'Ubah transaksi' : modal.type === 'transfer' ? 'Transfer antar dompet' : `Catat ${modal.type === 'income' ? 'pemasukan' : 'pengeluaran'}`; body = transactionModal(modal.item, modal.type); }
-  if (modal.kind === 'wallet') { title = modal.item ? 'Ubah dompet' : 'Tambah dompet'; body = walletModal(modal.item); }
+  if (modal.kind === 'wallet') { title = modal.item?.id ? 'Ubah dompet' : 'Tambah dompet'; body = walletModal(modal.item); }
   if (modal.kind === 'budget') { title = 'Atur anggaran'; body = budgetModal(); }
   if (modal.kind === 'goal') { title = modal.item ? 'Ubah target' : 'Buat target tabungan'; body = goalModal(modal.item); }
   if (modal.kind === 'recurring') { title = 'Buat transaksi berulang'; body = recurringModal(); }
   if (modal.kind === 'category') { title = modal.item ? 'Ubah kategori' : 'Kategori baru'; body = categoryModal(modal.item, modal.type); }
   if (modal.kind === 'restore') { title = 'Pratinjau backup'; body = restoreModal(); }
   if (modal.kind === 'account') { title = 'Akun'; body = accountModal(); }
+  if (modal.kind === 'delete-account') { title = 'Hapus akun'; body = deleteAccountModal(); }
   if (modal.kind === 'install') { title = 'Pasang aplikasi'; body = installModal(); }
   return `<div class="modal-backdrop" data-action="backdrop-close"><div class="modal-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">${modalHeader(title)}${body}</div></div>`;
 }
 function gateMarkup() {
   if (account.status === 'failed') return `<div class="gate"><div class="gate-card"><b>Datamu belum bisa dimuat</b><p>${esc(gateError)}</p><div class="form-actions"><button class="outline-button" data-action="use-guest">Pakai tanpa login</button><button class="primary-button" data-action="retry-cloud">Coba lagi</button></div></div></div>`;
-  return '<div class="gate"><div class="gate-card" role="status"><div class="brand-mark"><span>r</span></div><p>Memuat datamu…</p></div></div>';
+  return '<div class="gate"><div class="gate-card" role="status"><img class="brand-mark" src="../icon.svg" alt=""><p>Memuat datamu…</p></div></div>';
 }
 function render() {
+  syncToday();
+  applyPreferences();
   // Selama data akun belum siap, jangan tampilkan form supaya tidak ada catatan yang salah simpan.
   if (['loading', 'syncing', 'failed'].includes(account.status)) { $('#root').innerHTML = gateMarkup(); return; }
   $('#root').innerHTML = appMarkup();
   $('#modal-root').innerHTML = modalMarkup();
+  syncHistory();
   if (modal) setTimeout(() => $('input[autofocus]', $('#modal-root'))?.focus(), 0);
+  runStartAction();
+}
+// Selama ada form terbuka, simpan satu langkah riwayat supaya tombol Back menutupnya.
+let leavingSheet = false;
+function syncHistory() {
+  if (leavingSheet) return;
+  if (modal && !history.state?.sheet) history.pushState({ sheet: true }, '');
+  else if (!modal && history.state?.sheet) { leavingSheet = true; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (leavingSheet) { leavingSheet = false; syncHistory(); return; }
+  if (modal) { modal = null; pendingRestore = null; render(); }
+});
+// Pintasan dari ikon aplikasi: ?aksi=pengeluaran atau ?aksi=pemasukan
+let startAction = new URLSearchParams(location.search).get('aksi');
+function runStartAction() {
+  if (!startAction) return;
+  const type = { pengeluaran: 'expense', pemasukan: 'income' }[startAction];
+  startAction = null;
+  history.replaceState(null, '', location.pathname);
+  if (type) showModal('transaction', null, type);
 }
 
 function showModal(kind, item = null, type = 'expense') { modal = { kind, item, type }; render(); }
@@ -302,10 +394,14 @@ function validDate(value) {
   return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
 }
 function formError(form, message) { const node = $('[data-form-error]', form); node.textContent = message; node.setAttribute('role', 'alert'); node.hidden = false; }
-function exportJson() { downloadFile(`ruang-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json'); }
-function exportCsv() { downloadFile(`transaksi-${todayISO()}.csv`, exportTransactionsCSV(data.transactions, walletName), 'text/csv;charset=utf-8'); }
+function exportJson() { downloadFile(`sakuin-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json'); }
+function exportCsv() {
+  const rows = page === 'reports' ? reportModel().rows : data.transactions;
+  if (!rows.length) { notify('Belum ada transaksi untuk diekspor.'); return; }
+  downloadFile(`transaksi-${todayISO()}.csv`, exportTransactionsCSV(rows, walletName), 'text/csv;charset=utf-8');
+}
 function prepareBackup(value) {
-  if (!value || typeof value !== 'object' || !Array.isArray(value.wallets) || !Array.isArray(value.transactions)) throw new Error('Struktur berkas bukan backup Ruang yang valid.');
+  if (!value || typeof value !== 'object' || !Array.isArray(value.wallets) || !Array.isArray(value.transactions)) throw new Error('Struktur berkas bukan backup Sakuin yang valid.');
   const defaults = emptyState();
   const candidate = { ...defaults, ...value };
   for (const key of ['budgets', 'recurring', 'goals']) if (!Array.isArray(candidate[key])) throw new Error(`Bagian ${key} harus berupa daftar.`);
@@ -346,19 +442,30 @@ function prepareBackup(value) {
   }
   const inferred = [...candidate.transactions.filter((item) => item.type !== 'transfer').map((item) => ({ type: item.type, name: item.category })), ...candidate.budgets.map((item) => ({ type: 'expense', name: item.category })), ...candidate.recurring.map((item) => ({ type: item.type, name: item.category }))];
   for (const item of inferred) if (item.name && ['income', 'expense'].includes(item.type) && !categories[item.type].some((category) => category.name === item.name)) categories[item.type].push({ id: newId(), name: String(item.name), type: item.type, builtIn: false });
-  return { ...candidate, categories };
+  // Warna ikut masuk ke atribut style, jadi hanya terima kode hex.
+  const wallets = candidate.wallets.map((wallet) => ({ ...wallet, color: /^#[0-9a-f]{3,8}$/i.test(wallet.color) ? wallet.color : '#7c5cff' }));
+  return { ...candidate, wallets, categories };
 }
 function processDue() {
-  const today = todayISO(); let created = [];
+  syncToday();
+  const created = [];
+  const known = new Set(data.transactions.map((item) => item.id));
   const schedules = data.recurring.map((schedule) => {
     if (schedule.nextDate > today) return schedule;
+    const anchorDay = schedule.anchorDay || Number(schedule.nextDate.slice(8));
     let current = schedule.nextDate, guard = 0;
-    while (current <= today && guard < 120) { created.push({ id: newId(), type: schedule.type, amount: Number(schedule.amount), date: current, category: schedule.category, description: schedule.note || schedule.category, walletId: schedule.walletId, note: schedule.note ? `${schedule.note} · berulang` : 'Transaksi berulang', createdAt: new Date().toISOString() }); current = nextOccurrence(current, schedule.frequency); guard += 1; }
-    return { ...schedule, nextDate: current };
+    while (current <= today && guard < 120) {
+      // Id tetap per jadwal + tanggal: dua perangkat tidak membuat catatan ganda.
+      const id = `rec-${schedule.id}-${current}`;
+      if (!known.has(id)) created.push({ id, type: schedule.type, amount: Number(schedule.amount), date: current, category: schedule.category, description: schedule.note || schedule.category, walletId: schedule.walletId, note: schedule.note ? `${schedule.note} · berulang` : 'Transaksi berulang', createdAt: new Date().toISOString() });
+      current = nextOccurrence(current, schedule.frequency, anchorDay);
+      guard += 1;
+    }
+    return { ...schedule, anchorDay, nextDate: current };
   });
-  if (!created.length) { notify('Belum ada jadwal yang jatuh tempo.'); return; }
+  if (!schedules.some((schedule, index) => schedule !== data.recurring[index])) { notify('Belum ada jadwal yang jatuh tempo.'); return; }
   setData((previous) => ({ ...previous, recurring: schedules, transactions: [...created.reverse(), ...previous.transactions] }));
-  notify(`${created.length} transaksi jatuh tempo dicatat.`);
+  notify(created.length ? `${created.length} transaksi jatuh tempo dicatat.` : 'Jadwal sudah diperbarui.');
 }
 function restoreBackup(file) {
   if (!file) return;
@@ -372,6 +479,8 @@ function restoreBackup(file) {
   reader.readAsText(file);
 }
 
+let pressedOn = null;
+document.addEventListener('pointerdown', (event) => { pressedOn = event.target; });
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
@@ -398,10 +507,10 @@ document.addEventListener('click', (event) => {
   else if (action === 'contribute-goal') { const goal = data.goals.find((row) => row.id === button.dataset.id); if (!goal) return; if (data.wallets.length < 2) { notify('Kontribusi dicatat sebagai transfer, jadi siapkan minimal dua dompet.'); page = 'wallets'; render(); return; } showModal('transaction', { goalId: goal.id, description: `Kontribusi · ${goal.name}`, note: `Kontribusi · ${goal.name}` }, 'transfer'); }
   else if (action === 'new-recurring') showModal('recurring');
   else if (action === 'close-modal') { modal = null; render(); }
-  else if (action === 'backdrop-close' && event.target === button) { modal = null; render(); }
+  else if (action === 'backdrop-close' && event.target === button && pressedOn === button) { modal = null; render(); }
   else if (action === 'open-menu') $('.sidebar').classList.add('sidebar-open');
   else if (action === 'close-menu') $('.sidebar').classList.remove('sidebar-open');
-  else if (action === 'help') notify('Catat transaksi secara manual, lalu pantau arus kas dan anggaranmu di sini.');
+  else if (action === 'help') notify('Catat transaksi, lalu pantau arus kas dan anggaranmu.');
   else if (action === 'dismiss-storage') { storageError = ''; render(); }
   else if (action === 'dismiss-toast') $('#toast').classList.remove('visible');
   else if (action === 'toggle-filters') { filterOpen = !filterOpen; render(); }
@@ -429,6 +538,13 @@ document.addEventListener('click', (event) => {
     if (!installPrompt) showModal('install');
     else { installPrompt.prompt(); installPrompt = null; }
   }
+  else if (action === 'toggle-theme') { writePref(themeKey, currentTheme() === 'dark' ? 'light' : 'dark'); render(); }
+  else if (action === 'toggle-balance') { writePref(hideKey, readPref(hideKey) === '1' ? '0' : '1'); render(); }
+  else if (action === 'preset-wallet') showModal('wallet', { name: button.dataset.name, type: button.dataset.type });
+  else if (action === 'quick-amount') { const input = $('[data-form="transaction"] input[name="amount"]'); input.value = formatDigits((parseMoney(input.value) || 0) + Number(button.dataset.value)); }
+  else if (action === 'delete-account-open') showModal('delete-account');
+  else if (action === 'delete-account-confirm') deleteAccount(button);
+  else if (action === 'wipe-local') { if (window.confirm('Hapus semua data di perangkat ini? Tindakan ini tidak dapat dibatalkan.')) { clearLocalState(); data = emptyState(); storageError = ''; page = 'dashboard'; render(); notify('Semua data di perangkat ini dihapus.'); } }
   else if (action === 'report-current-month') { reportRange = 'month'; reportMonth = todayMonth; render(); }
   else if (action === 'report-month') { reportRange = 'month'; render(); }
   else if (action === 'report-custom') { reportRange = 'custom'; render(); }
@@ -438,7 +554,7 @@ document.addEventListener('click', (event) => {
     const prior = Object.fromEntries(new FormData(form));
     const newType = button.dataset.type;
     modal.type = newType;
-    modal.item = { ...(modal.item || {}), type: newType, amount: prior.amount, date: prior.date, description: prior.description || (newType === 'transfer' ? 'Transfer dana' : prior.category === 'Transfer' ? '' : prior.category), feeAmount: prior.feeAmount, category: prior.category, walletId: prior.walletId, fromWalletId: prior.walletId, toWalletId: prior.toWalletId, note: prior.note };
+    modal.item = { ...(modal.item || {}), type: newType, amount: prior.amount, date: prior.date, description: prior.description, feeAmount: prior.feeAmount, category: prior.category, walletId: prior.walletId, fromWalletId: prior.walletId, toWalletId: prior.toWalletId, note: prior.note };
     render();
   }
   else if (action === 'set-recurring-type') {
@@ -449,11 +565,21 @@ document.addEventListener('click', (event) => {
     const category = form.elements.category;
     const choices = data.categories[type].map((value) => value.name);
     category.innerHTML = choices.map((value) => `<option>${esc(value)}</option>`).join('');
-    category.value = type === 'income' ? 'Gaji' : 'Tagihan';
+    const preferred = type === 'income' ? 'Gaji' : 'Tagihan';
+    if (choices.includes(preferred)) category.value = preferred;
   }
 });
 
+// Titik ribuan otomatis, dengan posisi kursor dipertahankan.
+function formatMoneyInput(input) {
+  const digitsBefore = input.value.slice(0, input.selectionStart).replace(/\D/g, '').length;
+  input.value = formatDigits(input.value);
+  let position = 0, seen = 0;
+  while (position < input.value.length && seen < digitsBefore) { if (/\d/.test(input.value[position])) seen += 1; position += 1; }
+  input.setSelectionRange(position, position);
+}
 document.addEventListener('input', (event) => {
+  if (event.target.matches('input[inputmode="numeric"]')) formatMoneyInput(event.target);
   if (event.target.matches('[data-search]')) {
     searchTerm = event.target.value;
     refreshTransactionResults();
@@ -470,9 +596,15 @@ document.addEventListener('change', (event) => {
     $('[data-budget-period]').textContent = monthLabel(budgetMonth);
     $('[data-budget-items]').innerHTML = budgetListMarkup();
   }
-  if (target.matches('[data-report-month]') && /^\d{4}-(0[1-9]|1[0-2])$/.test(target.value)) { reportMonth = target.value; render(); }
-  if (target.matches('[data-report-start]')) { reportStart = target.value; render(); }
-  if (target.matches('[data-report-end]')) { reportEnd = target.value; render(); }
+  if (target.matches('[data-report-month]') && /^\d{4}-(0[1-9]|1[0-2])$/.test(target.value)) { reportMonth = target.value; refreshReport(); }
+  if (target.matches('[data-report-start]')) { reportStart = target.value; refreshReport(); }
+  if (target.matches('[data-report-end]')) { reportEnd = target.value; refreshReport(); }
+  // Dompet tujuan mengikuti dompet asal, supaya arah transfer bisa dibalik.
+  if (target.matches('[data-form="transaction"] select[name="walletId"]') && target.form.elements.toWalletId) {
+    const destination = target.form.elements.toWalletId;
+    const keep = destination.value;
+    destination.innerHTML = walletOptions(keep, target.value);
+  }
   if (target.matches('#restore-input')) { restoreBackup(target.files?.[0]); target.value = ''; }
 });
 
@@ -484,9 +616,10 @@ document.addEventListener('submit', (event) => {
   const amount = parseMoney(values.amount);
   const id = form.dataset.id || undefined;
   const fail = (message) => formError(form, message);
+  navigator.vibrate?.(12);
   if (form.dataset.form === 'transaction') {
     if (!Number.isFinite(amount) || amount <= 0) return fail('Masukkan nominal lebih dari Rp0.');
-    if (!values.description?.trim()) return fail('Nama atau deskripsi transaksi wajib diisi.');
+    if (values.type !== 'transfer' && !values.category) return fail('Pilih kategori dulu.');
     const feeAmount = values.type === 'transfer' && String(values.feeAmount || '').trim() ? parseMoney(values.feeAmount) : 0;
     if (!Number.isSafeInteger(amount) || (values.type === 'transfer' && (!Number.isSafeInteger(feeAmount) || feeAmount < 0))) return fail('Nominal dan biaya transfer harus berupa bilangan bulat Rupiah.');
     if (!validDate(values.date)) return fail('Pilih tanggal yang valid.');
@@ -495,7 +628,7 @@ document.addEventListener('submit', (event) => {
     const transactionId = id || newId();
     const parentTransferId = modal.item?.transferId;
     const linkedFee = parentTransferId && values.type === 'expense' && values.category === transferFeeCategory();
-    const item = { ...(modal.item || {}), id: transactionId, type: values.type, amount, date: values.date, description: values.description.trim(), category: values.type === 'transfer' ? 'Transfer' : values.category, walletId: values.type === 'transfer' ? undefined : values.walletId, fromWalletId: values.type === 'transfer' ? values.walletId : undefined, toWalletId: values.type === 'transfer' ? values.toWalletId : undefined, feeAmount: values.type === 'transfer' ? feeAmount : undefined, goalId: values.type === 'transfer' ? modal.item?.goalId : undefined, transferId: linkedFee ? modal.item.transferId : undefined, note: values.note.trim() };
+    const item = { ...(modal.item || {}), id: transactionId, type: values.type, amount, date: values.date, description: values.description.trim() || (values.type === 'transfer' ? 'Transfer dana' : values.category), category: values.type === 'transfer' ? 'Transfer' : values.category, walletId: values.type === 'transfer' ? undefined : values.walletId, fromWalletId: values.type === 'transfer' ? values.walletId : undefined, toWalletId: values.type === 'transfer' ? values.toWalletId : undefined, feeAmount: values.type === 'transfer' ? feeAmount : undefined, goalId: values.type === 'transfer' ? modal.item?.goalId : undefined, transferId: linkedFee ? modal.item.transferId : undefined, note: values.note.trim() };
     const feeId = data.transactions.find((row) => row.transferId === transactionId)?.id;
     const feeTransaction = values.type === 'transfer' && feeAmount > 0 ? { id: feeId || newId(), type: 'expense', amount: feeAmount, date: values.date, description: transferFeeCategory(), category: transferFeeCategory(), walletId: values.walletId, note: `Biaya transfer${values.note.trim() ? ` · ${values.note.trim()}` : ''}`, transferId: transactionId, createdAt: new Date().toISOString() } : null;
     modal = null; setData((previous) => {
@@ -529,16 +662,17 @@ document.addEventListener('submit', (event) => {
     if (!['income', 'expense'].includes(categoryType)) return fail('Pilih jenis kategori yang valid.');
     if (data.categories[categoryType].some((row) => row.name.toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID') && row.id !== id)) return fail('Kategori dengan nama itu sudah ada.');
     const prior = id ? data.categories[categoryType].find((row) => row.id === id) : null;
-    const category = { id: prior?.id || newId(), name, type: categoryType, builtIn: prior?.builtIn || false };
+    const category = { id: prior?.id || newId(), name, type: categoryType, builtIn: prior?.builtIn || false, emoji: values.emoji || prior?.emoji || '✨' };
     modal = null; setData((previous) => {
       const categories = { ...previous.categories, [categoryType]: prior ? previous.categories[categoryType].map((row) => row.id === id ? category : row) : [...previous.categories[categoryType], category] };
       if (!prior || prior.name === name) return { ...previous, categories };
-      return { ...previous, categories, transactions: previous.transactions.map((row) => row.type === categoryType && row.category === prior.name ? { ...row, category: name } : row), budgets: categoryType === 'expense' ? previous.budgets.map((row) => row.category === prior.name ? { ...row, category: name } : row) : previous.budgets, recurring: previous.recurring.map((row) => row.type === categoryType && row.category === prior.name ? { ...row, category: name } : row) };
+      return { ...previous, categories, transactions: previous.transactions.map((row) => row.type === categoryType && row.category === prior.name ? { ...row, category: name, description: row.description === prior.name ? name : row.description } : row), budgets: categoryType === 'expense' ? previous.budgets.map((row) => row.category === prior.name ? { ...row, category: name } : row) : previous.budgets, recurring: previous.recurring.map((row) => row.type === categoryType && row.category === prior.name ? { ...row, category: name } : row) };
     }); notify(id ? 'Kategori diperbarui.' : 'Kategori ditambahkan.');
   } else if (form.dataset.form === 'recurring') {
     if (!Number.isSafeInteger(amount) || amount <= 0) return fail('Nominal harus berupa bilangan bulat lebih dari Rp0.');
     if (!values.walletId || !validDate(values.nextDate)) return fail('Pilih dompet dan tanggal jadwal yang valid.');
-    const recurring = { id: newId(), type: values.type, amount, category: values.category, walletId: values.walletId, frequency: values.frequency, nextDate: values.nextDate, note: values.note.trim() };
+    if (!values.category) return fail('Pilih kategori dulu.');
+    const recurring = { id: newId(), type: values.type, amount, category: values.category, walletId: values.walletId, frequency: values.frequency, nextDate: values.nextDate, anchorDay: Number(values.nextDate.slice(8)), note: values.note.trim() };
     modal = null; setData((previous) => ({ ...previous, recurring: [...previous.recurring, recurring] })); notify('Jadwal berulang disimpan.');
   }
 });
@@ -563,6 +697,17 @@ function signIn() {
     if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) return;
     showNotice('Login gagal', cloudMessage(error));
   });
+}
+function deleteAccount(button) {
+  button.disabled = true;
+  button.textContent = 'Menghapus…';
+  cloud.deleteAccount()
+    .then(() => { clearArchivedState(); notify('Akun dan datanya sudah dihapus.'); })
+    .catch((error) => {
+      modal = null;
+      if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) { render(); return; }
+      showNotice('Gagal menghapus akun', cloudMessage(error));
+    });
 }
 function resetView() {
   modal = null; pendingRestore = null; notice = null; searchTerm = ''; filterType = 'all'; filterWallet = 'all'; filterStart = ''; filterEnd = '';
@@ -589,12 +734,13 @@ function useGuest() {
 }
 
 let hasUnmergedLocalData = false;
+let freshSignIn = false;
 const cloudHandlers = {
   defaults: emptyState,
   localState: () => loadState().state,
   uploaded: () => archiveLocalState(),
   existingAccount: () => { const local = loadState().state; hasUnmergedLocalData = local.wallets.length + local.transactions.length > 0; },
-  loading: (user) => { resetView(); account = { status: 'syncing', user }; rememberSignIn(true); render(); },
+  loading: (user) => { freshSignIn = !wasSignedIn(); resetView(); account = { status: 'syncing', user }; rememberSignIn(true); render(); },
   data: (state) => {
     const first = account.status !== 'user';
     const changed = diffRecords(stateToRecords(data), stateToRecords(state)).length > 0;
@@ -603,7 +749,7 @@ const cloudHandlers = {
     account = { ...account, status: 'user' };
     if (first) {
       budgetMonth = initialBudgetMonth();
-      if (hasUnmergedLocalData) notice = { title: 'Data tanpa login tidak digabung', text: 'Data lama di perangkat ini masih utuh. Untuk memindahkannya: Keluar, Backup JSON, masuk lagi, lalu Pulihkan (mengganti data akun).' };
+      if (hasUnmergedLocalData && freshSignIn) notice = { title: 'Data tanpa login tidak digabung', text: 'Data lama di perangkat ini masih utuh. Untuk memindahkannya: Keluar, pilih Backup, masuk lagi, lalu Pulihkan (data akun akan diganti).' };
       hasUnmergedLocalData = false;
       render();
     } else if (changed && !modal) {
@@ -626,6 +772,14 @@ const cloudHandlers = {
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; });
 window.addEventListener('appinstalled', () => { installPrompt = null; notify('Aplikasi terpasang.'); });
 for (const type of ['online', 'offline']) window.addEventListener(type, () => { if (!modal) render(); });
+systemDark.addEventListener('change', applyPreferences);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syncToday() && !modal) render(); });
+// Dua tab tanpa login: muat ulang data supaya tidak saling menimpa.
+window.addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY || account.status === 'user') return;
+  ({ state: data, error: storageError } = loadState());
+  if (!modal) render();
+});
 
 render();
 if (cloudEnabled) {
@@ -641,4 +795,4 @@ if (cloudEnabled) {
       showNotice('Login belum tersedia', 'Layanan login tidak bisa dimuat. Catatanmu tersimpan di perangkat ini.');
     });
 }
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => {}));

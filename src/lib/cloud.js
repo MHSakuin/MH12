@@ -1,4 +1,4 @@
-import { COLLECTIONS, diffRecords, emptyRecords, recordsToState, stateToRecords } from './records.js?v=7';
+import { COLLECTIONS, diffRecords, emptyRecords, recordsToState, stateToRecords } from './records.js?v=8';
 
 export const SDK_BASE = 'https://www.gstatic.com/firebasejs/13.5.1';
 
@@ -34,7 +34,10 @@ export function createCloud(sdk, config, handlers) {
   async function prepareAccount(uid) {
     const marker = sdk.doc(db, 'users', uid);
     try {
-      if ((await sdk.getDocFromCache(marker)).exists()) return;
+      if ((await sdk.getDocFromCache(marker)).exists()) {
+        handlers.existingAccount();
+        return;
+      }
     } catch { /* belum ada di cache perangkat ini */ }
     if ((await sdk.getDocFromServer(marker)).exists()) {
       handlers.existingAccount();
@@ -79,7 +82,32 @@ export function createCloud(sdk, config, handlers) {
     }
   });
 
+  // Hapus seluruh data akun lalu akunnya (diwajibkan Google Play).
+  async function deleteAccount() {
+    const current = auth.currentUser;
+    if (!current) return;
+    // Verifikasi ulang dulu: popup harus dibuka langsung dari klik.
+    await sdk.reauthenticateWithPopup(current, new sdk.GoogleAuthProvider());
+    const resume = session;
+    listeners.forEach((stop) => stop());
+    listeners = [];
+    try {
+      const changes = [];
+      for (const name of COLLECTIONS) {
+        const snapshot = await sdk.getDocsFromServer(sdk.collection(db, 'users', current.uid, name));
+        snapshot.docs.forEach((entry) => changes.push({ collection: name, id: entry.id, data: null }));
+      }
+      await write(current.uid, changes);
+      await sdk.deleteDoc(sdk.doc(db, 'users', current.uid));
+      await sdk.deleteUser(current);
+    } catch (error) {
+      if (resume === session) listen(current.uid, session);
+      throw error;
+    }
+  }
+
   return {
+    deleteAccount,
     // Harus dipanggil langsung dari klik supaya popup tidak diblokir.
     signIn: () => sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider()),
     signOut: () => sdk.signOut(auth),

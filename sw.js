@@ -1,16 +1,23 @@
-const CACHE_NAME = 'ruang-shell-v7';
+const CACHE_NAME = 'sakuin-shell-v8';
 // Path relatif supaya jalan di root domain maupun subfolder (mis. GitHub Pages).
 const APP_SHELL = [
   './',
   './index.html',
-  './src/main.js?v=7',
-  './src/styles.css?v=7',
-  './src/firebase-config.js?v=7',
-  './src/lib/cloud.js?v=7',
-  './src/lib/records.js?v=7',
-  './src/lib/format.js?v=7',
-  './src/lib/storage.js?v=7',
-  './src/lib/transactions.js?v=7',
+  './app/',
+  './app/index.html',
+  './privacy.html',
+  './hapus-akun.html',
+  './src/web.css?v=8',
+  './src/main.js?v=8',
+  './src/styles.css?v=8',
+  './src/firebase-config.js?v=8',
+  './src/lib/cloud.js?v=8',
+  './src/lib/records.js?v=8',
+  './src/lib/format.js?v=8',
+  './src/lib/storage.js?v=8',
+  './src/lib/transactions.js?v=8',
+  './src/lib/insights.js?v=8',
+  './fonts/plus-jakarta-sans.woff2',
   './manifest.webmanifest',
   './icon.svg',
   './icons/icon-192.png',
@@ -28,13 +35,29 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('ruang-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => /^(ruang|sakuin)-shell-/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 async function fetchAndStore(request) {
   const response = await fetch(request);
   if (response.ok) (await caches.open(CACHE_NAME)).put(request, response.clone());
   return response;
+}
+
+// File aplikasi: ambil yang terbaru dulu; pakai cache saat offline atau jaringan lambat.
+async function networkFirst(request) {
+  const options = { ignoreSearch: request.mode === 'navigate' };
+  const network = fetchAndStore(request);
+  network.catch(() => {});
+  try {
+    const quick = await Promise.race([network, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    return quick || (await caches.match(request, options)) || await network;
+  } catch {
+    const cached = await caches.match(request, options);
+    if (cached) return cached;
+    if (request.mode === 'navigate') return caches.match(request.url.includes('/app') ? './app/index.html' : './index.html');
+    return new Response('Tidak tersedia saat offline.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -45,16 +68,5 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.match(request).then((cached) => cached || fetchAndStore(request)));
     return;
   }
-  if (new URL(request.url).origin !== self.location.origin) return;
-  // File aplikasi: ambil yang terbaru dulu, pakai cache saat offline.
-  event.respondWith((async () => {
-    try {
-      return await fetchAndStore(request);
-    } catch {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      if (request.mode === 'navigate') return caches.match('./');
-      return new Response('Tidak tersedia saat offline.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    }
-  })());
+  if (new URL(request.url).origin === self.location.origin) event.respondWith(networkFirst(request));
 });

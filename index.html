@@ -2,20 +2,99 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f8fa" />
-    <meta name="description" content="Ruang — catat, pahami, dan atur keuangan pribadimu." />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#6c3bf0" />
+    <title>Sakuin — catat keuangan, biar gak boncos</title>
+    <meta name="description" content="Catat jajan dalam hitungan detik, atur anggaran, dan nabung buat hal yang kamu mau. Gratis, tanpa iklan." />
+    <meta property="og:title" content="Sakuin — biar gak boncos" />
+    <meta property="og:description" content="Aplikasi catat keuangan yang simpel. Gratis, tanpa iklan." />
+    <meta property="og:image" content="https://tema1945.github.io/TEMA/store/feature-graphic.jpg" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-180.png" />
-    <link rel="stylesheet" href="./src/styles.css?v=7" />
-    <title>Ruang - Keuangan pribadi</title>
+    <link rel="stylesheet" href="./src/web.css?v=8" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="./src/main.js?v=7"></script>
+    <div class="wrap">
+      <header class="top">
+        <a class="logo" href="./"><img src="./icon.svg" alt="" />sakuin</a>
+        <nav>
+          <a href="#fitur">Fitur</a>
+          <a href="#pasang">Cara pasang</a>
+          <a href="#tanya">Tanya jawab</a>
+          <a class="button" href="./app/">Buka aplikasi</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <h1>Duit kamu lari ke mana? <span class="keep"><span class="mark">Sakuin</span> aja.</span></h1>
+            <p class="lead">Catat jajan dalam hitungan detik, pasang batas anggaran, dan nabung buat hal yang benar-benar kamu mau. Biar gak boncos.</p>
+            <div class="actions">
+              <a class="button" href="./app/">Coba sekarang, gratis</a>
+              <a class="button ghost" href="#pasang">Pasang di HP</a>
+            </div>
+            <ul class="pills">
+              <li>🚫 Tanpa iklan</li>
+              <li>📴 Bisa offline</li>
+              <li>🌙 Mode gelap</li>
+              <li>🔓 Gak wajib login</li>
+            </ul>
+          </div>
+          <div class="phone"><img src="./store/screenshot-1.jpg" width="1080" height="1920" alt="Tampilan beranda Sakuin berisi saldo, pemasukan, dan pengeluaran" /></div>
+        </section>
+
+        <section class="section" id="fitur">
+          <h2>Isinya apa aja?</h2>
+          <div class="bento">
+            <article class="tile violet"><span>⚡</span><h3>Catat secepat kilat</h3><p>Ketik nominal, pilih kategori, selesai. Ada tombol +10rb sampai +100rb.</p></article>
+            <article class="tile"><span>🔥</span><h3>Streak harian</h3><p>Hitung berapa hari berturut-turut kamu rajin mencatat.</p></article>
+            <article class="tile lime"><span>🎯</span><h3>Target nabung</h3><p>Konser, gadget, atau dana darurat. Pantau progresnya.</p></article>
+            <article class="tile pink"><span>🧠</span><h3>Anggaran anti boncos</h3><p>Pasang batas per kategori, ketahuan kalau sudah kelewatan.</p></article>
+            <article class="tile"><span>🙈</span><h3>Sembunyikan saldo</h3><p>Lagi di tempat rame? Sekali ketuk, angkanya buram.</p></article>
+            <article class="tile"><span>☁️</span><h3>Simpan ke akun Google</h3><p>Login kalau mau datanya ikut pindah ke perangkat lain.</p></article>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>Intip dulu</h2>
+          <div class="shots">
+            <img src="./store/screenshot-1.jpg" width="1080" height="1920" loading="lazy" alt="Beranda" />
+            <img src="./store/screenshot-2.jpg" width="1080" height="1920" loading="lazy" alt="Form catat pengeluaran" />
+            <img src="./store/screenshot-3.jpg" width="1080" height="1920" loading="lazy" alt="Anggaran dan target tabungan" />
+            <img src="./store/screenshot-4.jpg" width="1080" height="1920" loading="lazy" alt="Laporan dalam mode gelap" />
+          </div>
+        </section>
+
+        <section class="section" id="pasang">
+          <h2>Pasang di perangkatmu</h2>
+          <div class="bento">
+            <article class="tile"><span>🤖</span><h3>Android</h3><p>Buka aplikasi di Chrome, ketuk menu ⋮, pilih <b>Instal aplikasi</b>.</p></article>
+            <article class="tile"><span>🍎</span><h3>iPhone &amp; iPad</h3><p>Buka di Safari, ketuk tombol Bagikan, pilih <b>Tambah ke Layar Utama</b>.</p></article>
+            <article class="tile"><span>💻</span><h3>Mac &amp; Windows</h3><p>Di Chrome atau Edge klik ikon pasang di bilah alamat. Di Safari pilih <b>File → Add to Dock</b>.</p></article>
+          </div>
+        </section>
+
+        <section class="section faq" id="tanya">
+          <h2>Tanya jawab</h2>
+          <details><summary>Bayar gak?</summary><p>Gratis, dan tidak ada iklan.</p></details>
+          <details><summary>Harus login?</summary><p>Tidak. Tanpa login, catatan disimpan di perangkatmu saja. Login dengan Google kalau mau datanya tersimpan di akun dan muncul di perangkat lain.</p></details>
+          <details><summary>Siapa yang bisa lihat catatanku?</summary><p>Tanpa login, datanya tidak dikirim ke mana pun. Dengan login, aturan database hanya mengizinkan akunmu sendiri membacanya lewat aplikasi; pengelola database tetap punya akses teknis. Selengkapnya di <a href="./privacy.html">kebijakan privasi</a>.</p></details>
+          <details><summary>Sambung ke rekening bank atau e-wallet?</summary><p>Tidak. Semua dicatat manual, jadi kamu tidak perlu memberikan data perbankan apa pun.</p></details>
+        </section>
+
+        <section class="cta">
+          <h2>Yuk, mulai catat hari ini.</h2>
+          <a class="button" href="./app/">Buka Sakuin</a>
+        </section>
+      </main>
+
+      <footer>
+        <span>Sakuin · biar gak boncos</span>
+        <nav><a href="./privacy.html">Kebijakan privasi</a><a href="./hapus-akun.html">Hapus akun</a><a href="https://github.com/TEMA1945/TEMA/issues">Hubungi kami</a></nav>
+      </footer>
+    </div>
+    <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
   </body>
 </html>

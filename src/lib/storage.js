@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'ruang-keuangan-v1';
+export const STORAGE_KEY = 'ruang-keuangan-v1';
 
 export function emptyState() {
   return {
@@ -16,8 +16,9 @@ export function emptyState() {
 }
 
 export function loadState() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { state: emptyState(), error: '' };
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.wallets) || !Array.isArray(parsed.transactions)) throw new Error('Format data tidak valid.');
@@ -29,6 +30,8 @@ export function loadState() {
     for (const item of inferred) if (item.name && ['income', 'expense'].includes(item.type) && !categories[item.type].some((category) => category.name === item.name)) categories[item.type].push({ id: newId(), name: String(item.name), type: item.type, builtIn: false });
     return { state: { ...defaults, ...parsed, categories }, error: '' };
   } catch (error) {
+    // Simpan salinan sebelum ada kemungkinan tertimpa oleh penyimpanan berikutnya.
+    try { if (raw) localStorage.setItem(`${STORAGE_KEY}-rusak`, raw); } catch { /* tidak ada ruang */ }
     return { state: emptyState(), error: `Data lokal tidak dapat dibaca: ${error.message}` };
   }
 }
@@ -51,6 +54,16 @@ export function archiveLocalState() {
     localStorage.setItem(`${STORAGE_KEY}-sebelum-login`, raw);
     localStorage.removeItem(STORAGE_KEY);
   } catch { /* biarkan data asli bila cadangan gagal ditulis */ }
+}
+
+export function clearArchivedState() {
+  try { localStorage.removeItem(`${STORAGE_KEY}-sebelum-login`); } catch { /* tidak apa-apa */ }
+}
+
+export function clearLocalState() {
+  try {
+    for (const suffix of ['', '-sebelum-login', '-rusak']) localStorage.removeItem(`${STORAGE_KEY}${suffix}`);
+  } catch { /* tidak apa-apa */ }
 }
 
 export const newId = () =>`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

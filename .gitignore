@@ -1,0 +1,8 @@
+# Kunci tanda tangan dan hasil bungkus Android: jangan pernah diunggah
+*.keystore
+*.jks
+signing-key-info.txt
+*.aab
+*.apk
+*.zip
+.DS_Store

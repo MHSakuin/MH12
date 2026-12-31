@@ -12,7 +12,9 @@ export function walletBalances(state) {
   return balances;
 }
 
-export function nextOccurrence(date, frequency) {
+// anchorDay = tanggal asli jadwal, supaya "tiap tanggal 31" tidak bergeser
+// permanen ke 28 setelah melewati Februari.
+export function nextOccurrence(date, frequency, anchorDay) {
   const [year, month, day] = date.split('-').map(Number);
   let nextYear = year;
   let nextMonth = month;
@@ -25,7 +27,7 @@ export function nextOccurrence(date, frequency) {
   if (frequency === 'yearly') nextYear += 1;
   else if (month === 12) { nextYear += 1; nextMonth = 1; }
   else nextMonth += 1;
-  const finalDay = Math.min(day, new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate());
+  const finalDay = Math.min(anchorDay || day, new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate());
   return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(finalDay).padStart(2, '0')}`;
 }
 

@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#6259c9"/>
-  <path fill="#fff" fill-rule="evenodd" d="M115 280a108 108 0 1 0 216 0a108 108 0 1 0-216 0ZM165 280a58 58 0 1 0 116 0a58 58 0 1 0-116 0Z"/>
-  <rect x="283" y="172" width="48" height="216" fill="#fff"/>
-  <circle cx="375" cy="366" r="22" fill="#c7c3f3"/>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B6CFF"/><stop offset="1" stop-color="#5526D9"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="190" r="92" fill="#C8F53C"/>
+  <circle cx="256" cy="190" r="56" fill="none" stroke="#5526D9" stroke-width="16"/>
+  <path d="M112 222h288v80c0 82-64 130-144 130s-144-48-144-130z" fill="#fff"/>
+  <path d="M148 258h216" fill="none" stroke="#B7A6FF" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 28"/>
+  <circle cx="204" cy="320" r="16" fill="#2A1466"/><circle cx="308" cy="320" r="16" fill="#2A1466"/>
+  <path d="M220 362q36 34 72 0" fill="none" stroke="#2A1466" stroke-width="18" stroke-linecap="round"/>
 </svg>

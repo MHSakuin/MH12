@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f3ff" />
+    <meta name="description" content="Sakuin, catat keuangan pribadi. Biar gak boncos." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sakuin" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../icons/apple-touch-180.png" />
+    <link rel="stylesheet" href="../src/styles.css?v=8" />
+    <title>Sakuin — catat keuangan</title>
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem('sakuin-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="toast" class="toast"></div>
+    <noscript>Sakuin butuh JavaScript untuk berjalan.</noscript>
+    <script type="module" src="../src/main.js?v=8"></script>
+  </body>
+</html>
