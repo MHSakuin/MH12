@@ -47,9 +47,9 @@ Sakuin tidak tersambung ke bank atau e-wallet dan tidak memindahkan uang sungguh
 | Jenis | Aplikasi, gratis |
 | Kategori | Keuangan (Finance) |
 | Email kontak | isi emailmu (akan terlihat publik) |
-| Situs web | https://tema1945.github.io/MH12/ |
-| Kebijakan privasi | https://tema1945.github.io/MH12/privacy.html |
-| URL hapus akun | https://tema1945.github.io/MH12/hapus-akun.html |
+| Situs web | https://mhsakuin.github.io/MH12/ |
+| Kebijakan privasi | https://mhsakuin.github.io/MH12/privacy.html |
+| URL hapus akun | https://mhsakuin.github.io/MH12/hapus-akun.html |
 
 ## Gambar
 

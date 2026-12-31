@@ -4,7 +4,7 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 **Siapkan dulu:**
 
-- Akun GitHub **TEMA1945** (hanya pemiliknya yang bisa menyalakan website).
+- Akun GitHub **MHSakuin** (hanya pemiliknya yang bisa menyalakan website).
 - Akun Google.
 - Kartu untuk bayar pendaftaran Play Console, **US$25 sekali bayar**.
 - **Minimal 12 orang** pengguna Android yang mau jadi penguji selama **14 hari berturut-turut** (syarat Google untuk akun developer pribadi baru).
@@ -15,12 +15,12 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 > Sudah selesai per 1 Januari 2027. Lewati.
 
-1. Login GitHub sebagai TEMA1945, buka repo **MH12**.
+1. Login GitHub sebagai MHSakuin, buka repo **MH12**.
 2. **Settings → Pages**.
 3. Di *Build and deployment*, pilih **Deploy from a branch**, branch **main**, folder **/ (root)**, lalu **Save**.
 4. Tunggu beberapa menit.
 
-**Berhasil kalau:** https://tema1945.github.io/MH12/ menampilkan halaman Sakuin.
+**Berhasil kalau:** https://mhsakuin.github.io/MH12/ menampilkan halaman Sakuin.
 
 ## 2. Aktifkan login Google (Firebase, paket gratis) ✅
 
@@ -30,7 +30,7 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 2. Di halaman project, klik ikon **Web** (`</>`), beri nama `sakuin-web`, **Register app**. Akan muncul `firebaseConfig`.
 3. Salin nilai `apiKey`, `authDomain`, `projectId`, dan `appId` ke file `src/firebase-config.js`. Nilai ini memang ikut terkirim ke browser, jadi bukan rahasia. Boleh juga kirim ke Claude biar dipasangkan.
 4. Menu **Authentication → Get started → Sign-in method → Google → Enable**, pilih email dukungan, **Save**.
-5. **Authentication → Settings → Authorized domains → Add domain** → `tema1945.github.io`.
+5. **Authentication → Settings → Authorized domains → Add domain** → `mhsakuin.github.io`.
 6. Menu **Firestore Database → Create database** → lokasi `asia-southeast2 (Jakarta)` → **production mode**.
 7. Buka tab **Rules**, hapus isinya, tempel seluruh isi file `firestore.rules`, lalu **Publish**. Jangan lewati langkah ini.
 8. Simpan dan unggah perubahan:
@@ -44,16 +44,16 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 ## 3. Coba dulu di HP sungguhan
 
-Buka https://tema1945.github.io/MH12/app/ di Chrome Android dan pakai beberapa hari: catat, ubah, hapus, login, keluar, backup. Kalau ada yang aneh, catat apa yang kamu tekan dan apa yang muncul.
+Buka https://mhsakuin.github.io/MH12/app/ di Chrome Android dan pakai beberapa hari: catat, ubah, hapus, login, keluar, backup. Kalau ada yang aneh, catat apa yang kamu tekan dan apa yang muncul.
 
 Kalau nanti kamu mengubah file aplikasi, naikkan angka versinya (`?v=8` di semua file dan `sakuin-shell-v8` di `sw.js`) supaya HP pengguna ikut mengambil yang baru.
 
 ## 4. Bungkus jadi aplikasi Android (PWABuilder)
 
-1. Buka https://www.pwabuilder.com dan masukkan `https://tema1945.github.io/MH12/`.
+1. Buka https://www.pwabuilder.com dan masukkan `https://mhsakuin.github.io/MH12/`.
 2. **Package for stores → Android**.
 3. Isi:
-   - **Package ID:** `io.github.tema1945.sakuin` (tidak bisa diganti setelah terbit)
+   - **Package ID:** `io.github.mhsakuin.sakuin` (tidak bisa diganti setelah terbit)
    - **App name:** `Sakuin - Catat Keuangan`
    - **Launcher name:** `Sakuin`
    - **Signing key:** buat baru (*New*)
@@ -65,13 +65,13 @@ Kalau nanti kamu mengubah file aplikasi, naikkan angka versinya (`?v=8` di semua
 
 ## 5. Sambungkan website dengan aplikasi (biar tidak muncul bilah alamat)
 
-1. Di akun TEMA1945, buat repo **publik** bernama persis `TEMA1945.github.io`.
+1. Di akun MHSakuin, buat repo **publik** bernama persis `MHSakuin.github.io`.
 2. Buat file kosong bernama `.nojekyll`.
 3. Buat file `.well-known/assetlinks.json`. Contohnya ada di `store/assetlinks.template.json`; isi sidik jari (SHA-256) dari file `assetlinks.json` yang ada di zip PWABuilder.
 
 Sidik jari kedua diambil dari Play Console di langkah 6.
 
-**Berhasil kalau:** https://tema1945.github.io/.well-known/assetlinks.json bisa dibuka.
+**Berhasil kalau:** https://mhsakuin.github.io/.well-known/assetlinks.json bisa dibuka.
 
 ## 6. Daftar Play Console dan uji tertutup
 

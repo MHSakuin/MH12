@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "io.github.tema1945.sakuin",
+      "package_name": "io.github.mhsakuin.sakuin",
       "sha256_cert_fingerprints": [
         "GANTI_DENGAN_SHA256_DARI_FILE_ASSETLINKS_PWABUILDER",
         "GANTI_DENGAN_SHA256_APP_SIGNING_KEY_DARI_PLAY_CONSOLE"
