@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#6c3bf0" />
+    <meta name="theme-color" content="#2436e6" />
     <title>Sakuin — catat keuangan, biar gak boncos</title>
     <meta name="description" content="Catat jajan dalam hitungan detik, atur anggaran, dan nabung buat hal yang kamu mau. Gratis, tanpa iklan." />
     <meta property="og:title" content="Sakuin — biar gak boncos" />
@@ -12,70 +12,109 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-180.png" />
-    <link rel="stylesheet" href="./src/web.css?v=8" />
+    <link rel="stylesheet" href="./src/web.css?v=9" />
   </head>
   <body>
-    <div class="wrap">
-      <header class="top">
-        <a class="logo" href="./"><img src="./icon.svg" alt="" />sakuin</a>
-        <nav>
-          <a href="#fitur">Fitur</a>
-          <a href="#pasang">Cara pasang</a>
-          <a href="#tanya">Tanya jawab</a>
-          <a class="button" href="./app/">Buka aplikasi</a>
-        </nav>
-      </header>
+    <div class="band">
+      <div class="wrap">
+        <header class="top">
+          <a class="logo" href="./"><img src="./icon.svg" alt="" />sakuin</a>
+          <nav>
+            <a href="#fitur">Fitur</a>
+            <a href="#aman">Aman gak?</a>
+            <a href="#pasang">Cara pasang</a>
+            <a href="#tanya">Tanya jawab</a>
+            <a class="button" href="./app/">Buka aplikasi</a>
+          </nav>
+        </header>
 
-      <main>
         <section class="hero">
           <div>
-            <h1>Duit kamu lari ke mana? <span class="keep"><span class="mark">Sakuin</span> aja.</span></h1>
-            <p class="lead">Catat jajan dalam hitungan detik, pasang batas anggaran, dan nabung buat hal yang benar-benar kamu mau. Biar gak boncos.</p>
+            <h1>Duit kamu lari <em>ke mana?</em></h1>
+            <p class="lead">Catat jajan dalam hitungan detik, lihat ringkasannya kayak struk belanja, dan ketahuan bocornya di mana. Biar gak boncos.</p>
             <div class="actions">
-              <a class="button" href="./app/">Coba sekarang, gratis</a>
-              <a class="button ghost" href="#pasang">Pasang di HP</a>
+              <a class="button pop" href="./app/">Mulai catat, gratis</a>
+              <a class="button line" href="#pasang">Pasang di HP</a>
             </div>
-            <ul class="pills">
-              <li>🚫 Tanpa iklan</li>
-              <li>📴 Bisa offline</li>
-              <li>🌙 Mode gelap</li>
-              <li>🔓 Gak wajib login</li>
+            <ul class="promise">
+              <li>Tanpa iklan</li>
+              <li>Gak wajib login</li>
+              <li>Bisa offline</li>
             </ul>
           </div>
-          <div class="phone"><img src="./store/screenshot-1.jpg" width="1080" height="1920" alt="Tampilan beranda Sakuin berisi saldo, pemasukan, dan pengeluaran" /></div>
-        </section>
-
-        <section class="section" id="fitur">
-          <h2>Isinya apa aja?</h2>
-          <div class="bento">
-            <article class="tile violet"><span>⚡</span><h3>Catat secepat kilat</h3><p>Ketik nominal, pilih kategori, selesai. Ada tombol +10rb sampai +100rb.</p></article>
-            <article class="tile"><span>🔥</span><h3>Streak harian</h3><p>Hitung berapa hari berturut-turut kamu rajin mencatat.</p></article>
-            <article class="tile lime"><span>🎯</span><h3>Target nabung</h3><p>Konser, gadget, atau dana darurat. Pantau progresnya.</p></article>
-            <article class="tile pink"><span>🧠</span><h3>Anggaran anti boncos</h3><p>Pasang batas per kategori, ketahuan kalau sudah kelewatan.</p></article>
-            <article class="tile"><span>🙈</span><h3>Sembunyikan saldo</h3><p>Lagi di tempat rame? Sekali ketuk, angkanya buram.</p></article>
-            <article class="tile"><span>☁️</span><h3>Simpan ke akun Google</h3><p>Login kalau mau datanya ikut pindah ke perangkat lain.</p></article>
+          <div class="hero-receipt" role="img" aria-label="Contoh struk pengeluaran kecil yang kalau dijumlah jadi Rp899.000">
+            <div class="receipt">
+              <div class="receipt-head"><b>STRUK BONCOS</b><small>contoh · sebulan &ldquo;cuma jajan dikit&rdquo;</small></div>
+              <ul class="lines">
+                <li><span>Es kopi susu ×14</span><b>252.000</b></li>
+                <li><span>Ongkir &amp; biaya admin</span><b>96.000</b></li>
+                <li><span>Checkout jam 2 pagi</span><b>318.000</b></li>
+                <li><span>Langganan lupa distop</span><b>159.000</b></li>
+                <li><span>Parkir &amp; receh</span><b>74.000</b></li>
+              </ul>
+              <div class="total"><span>TOTAL BOCOR</span><span>Rp899.000</span></div>
+              <div class="barcode"></div>
+              <p class="thanks">Terima kasih. Jangan diulang, ya.</p>
+            </div>
+            <span class="stamp">BONCOS</span>
           </div>
         </section>
+      </div>
+    </div>
 
-        <section class="section">
-          <h2>Intip dulu</h2>
-          <div class="shots">
-            <img src="./store/screenshot-1.jpg" width="1080" height="1920" loading="lazy" alt="Beranda" />
-            <img src="./store/screenshot-2.jpg" width="1080" height="1920" loading="lazy" alt="Form catat pengeluaran" />
-            <img src="./store/screenshot-3.jpg" width="1080" height="1920" loading="lazy" alt="Anggaran dan target tabungan" />
-            <img src="./store/screenshot-4.jpg" width="1080" height="1920" loading="lazy" alt="Laporan dalam mode gelap" />
-          </div>
-        </section>
+    <main>
+      <section class="wrap section menu" id="fitur">
+        <div>
+          <h2>Semua fitur.<br />Total: Rp0.</h2>
+          <p>Gratis dan tanpa iklan. Ini daftar belanjaannya.</p>
+        </div>
+        <div class="receipt">
+          <ul class="lines">
+            <li><h3>Catat secepat kilat</h3><b>Rp0</b><p>Ketik nominal, pilih kategori, selesai. Ada tombol +10rb sampai +100rb.</p></li>
+            <li><h3>Anggaran anti boncos</h3><b>Rp0</b><p>Pasang batas per kategori, ketahuan kalau sudah kelewatan.</p></li>
+            <li><h3>Target nabung</h3><b>Rp0</b><p>Konser, gadget, atau dana darurat. Pantau progresnya.</p></li>
+            <li><h3>Streak harian</h3><b>Rp0</b><p>Hitung berapa hari berturut-turut kamu rajin mencatat.</p></li>
+            <li><h3>Tutupin saldo</h3><b>Rp0</b><p>Lagi di tempat rame? Sekali ketuk, angkanya buram.</p></li>
+            <li><h3>Simpan ke akun Google</h3><b>Rp0</b><p>Login kalau mau datanya ikut pindah ke perangkat lain.</p></li>
+          </ul>
+          <div class="total"><span>TOTAL</span><span>Rp0</span></div>
+          <div class="barcode"></div>
+        </div>
+      </section>
 
-        <section class="section" id="pasang">
-          <h2>Pasang di perangkatmu</h2>
-          <div class="bento">
-            <article class="tile"><span>🤖</span><h3>Android</h3><p>Buka aplikasi di Chrome, ketuk menu ⋮, pilih <b>Instal aplikasi</b>.</p></article>
-            <article class="tile"><span>🍎</span><h3>iPhone &amp; iPad</h3><p>Buka di Safari, ketuk tombol Bagikan, pilih <b>Tambah ke Layar Utama</b>.</p></article>
-            <article class="tile"><span>💻</span><h3>Mac &amp; Windows</h3><p>Di Chrome atau Edge klik ikon pasang di bilah alamat. Di Safari pilih <b>File → Add to Dock</b>.</p></article>
-          </div>
-        </section>
+      <section class="wrap section">
+        <h2>Intip dulu</h2>
+        <div class="shots">
+          <figure><img src="./store/screenshot-1.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Beranda berisi struk saldo" /><figcaption>struk saldo</figcaption></figure>
+          <figure><img src="./store/screenshot-2.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Form catat pengeluaran" /><figcaption>catat jajan</figcaption></figure>
+          <figure><img src="./store/screenshot-3.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Anggaran dan target tabungan" /><figcaption>anggaran &amp; target</figcaption></figure>
+          <figure><img src="./store/screenshot-4.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Laporan dalam mode gelap" /><figcaption>mode gelap</figcaption></figure>
+        </div>
+      </section>
 
+      <section class="safe" id="aman">
+        <div class="wrap">
+          <h2>Yang gak pernah Sakuin minta</h2>
+          <ul>
+            <li>PIN</li>
+            <li>Kode OTP</li>
+            <li>Password bank</li>
+            <li>Nomor rekening</li>
+          </ul>
+          <p>Semua dicatat manual, jadi Sakuin gak perlu nyambung ke rekening atau e-wallet kamu. Kalau ada yang minta salah satu di atas atas nama Sakuin, itu bukan kami. Mau cek sendiri? <a href="https://github.com/MHSakuin/MH12">Kodenya terbuka di GitHub</a>.</p>
+        </div>
+      </section>
+
+      <section class="wrap section" id="pasang">
+        <h2>Pasang di HP-mu</h2>
+        <div class="notes">
+          <article class="note"><h3>Android</h3><p>Buka aplikasi di Chrome, ketuk menu ⋮, pilih <b>Instal aplikasi</b>.</p></article>
+          <article class="note"><h3>iPhone &amp; iPad</h3><p>Buka di Safari, ketuk tombol Bagikan, pilih <b>Tambah ke Layar Utama</b>.</p></article>
+          <article class="note"><h3>Mac &amp; Windows</h3><p>Di Chrome atau Edge klik ikon pasang di bilah alamat. Di Safari pilih <b>File → Add to Dock</b>.</p></article>
+        </div>
+      </section>
+
+      <div class="wrap">
         <section class="section faq" id="tanya">
           <h2>Tanya jawab</h2>
           <details><summary>Bayar gak?</summary><p>Gratis, dan tidak ada iklan.</p></details>
@@ -85,11 +124,13 @@
         </section>
 
         <section class="cta">
-          <h2>Yuk, mulai catat hari ini.</h2>
-          <a class="button" href="./app/">Buka Sakuin</a>
+          <h2>Catat aja dulu.<br />Boncosnya belakangan ketahuan.</h2>
+          <a class="button pop" href="./app/">Buka Sakuin</a>
         </section>
-      </main>
+      </div>
+    </main>
 
+    <div class="wrap">
       <footer>
         <span>Sakuin · biar gak boncos</span>
         <nav><a href="./privacy.html">Kebijakan privasi</a><a href="./hapus-akun.html">Hapus akun</a><a href="https://github.com/MHSakuin/MH12/issues">Hubungi kami</a></nav>

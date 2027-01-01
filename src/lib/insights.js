@@ -16,12 +16,13 @@ export function streakDays(transactions, today) {
   return count;
 }
 
+// Cap pada struk: kata singkat + warna (tone) + kalimat penjelas.
 export function moneyMood(income, expense) {
-  if (!income && !expense) return { emoji: '👀', text: 'Belum ada catatan bulan ini. Yuk mulai satu!' };
-  if (!income) return { emoji: '🧾', text: 'Pengeluaran sudah tercatat. Jangan lupa catat pemasukan juga.' };
-  if (expense > income) return { emoji: '🥲', text: 'Waduh, bulan ini boncos. Rem dikit, ya.' };
-  if (expense > income * 0.8) return { emoji: '😬', text: 'Hampir mepet. Jajannya dipikir dua kali dulu.' };
-  return { emoji: '😎', text: 'Aman! Uangmu masih lebih banyak masuk daripada keluar.' };
+  if (!income && !expense) return { stamp: 'Kosong', tone: 'idle', text: 'Belum ada catatan bulan ini. Yuk mulai satu!' };
+  if (!income) return { stamp: 'Nanggung', tone: 'warn', text: 'Pengeluaran sudah tercatat. Jangan lupa catat pemasukan juga.' };
+  if (expense > income) return { stamp: 'Boncos', tone: 'bad', text: 'Waduh, bulan ini boncos. Rem dikit, ya.' };
+  if (expense > income * 0.8) return { stamp: 'Mepet', tone: 'warn', text: 'Hampir mepet. Jajannya dipikir dua kali dulu.' };
+  return { stamp: 'Aman', tone: 'ok', text: 'Uang masuk masih lebih banyak daripada yang keluar.' };
 }
 
 export const formatDigits = (value) => {

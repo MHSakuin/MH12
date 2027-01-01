@@ -46,7 +46,7 @@ Kerjakan berurutan. Tiap langkah ada tanda "Berhasil kalau" supaya kamu tahu kap
 
 Buka https://mhsakuin.github.io/MH12/app/ di Chrome Android dan pakai beberapa hari: catat, ubah, hapus, login, keluar, backup. Kalau ada yang aneh, catat apa yang kamu tekan dan apa yang muncul.
 
-Kalau nanti kamu mengubah file aplikasi, naikkan angka versinya (`?v=8` di semua file dan `sakuin-shell-v8` di `sw.js`) supaya HP pengguna ikut mengambil yang baru.
+Kalau nanti kamu mengubah file aplikasi, naikkan angka versinya (`?v=9` di semua file dan `sakuin-shell-v9` di `sw.js`) supaya HP pengguna ikut mengambil yang baru.
 
 ## 4. Bungkus jadi aplikasi Android (PWABuilder)
 
