@@ -1,6 +1,6 @@
 /* Sakuin — tema "struk": kertas, tinta, dan stabilo. Terang & gelap, mobile dulu. */
 @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: 'Doto'; src: url('../fonts/doto-900.woff2') format('woff2'); font-weight: 900; font-display: swap; unicode-range: U+0020-002B, U+002D, U+002F-00FF, U+2013-2014, U+2212; }
+@font-face { font-family: 'Doto'; src: url('../fonts/doto-900.woff2') format('woff2'); font-weight: 900; font-display: swap; unicode-range: U+0020-002B, U+002D, U+002F-0039, U+003B-00FF, U+2013-2014, U+2212; }
 @font-face { font-family: 'PlexMono'; src: url('../fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'PlexMono'; src: url('../fonts/ibm-plex-mono-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 

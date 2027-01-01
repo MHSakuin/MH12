@@ -1,10 +1,10 @@
-import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=9';
-import { STORAGE_KEY, emptyState, loadState, saveState, archiveLocalState, clearArchivedState, clearLocalState, newId, downloadFile } from './lib/storage.js?v=9';
-import { formatDigits, moneyMood, streakDays } from './lib/insights.js?v=9';
-import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=9';
-import { diffRecords, stateToRecords } from './lib/records.js?v=9';
-import { createCloud, loadFirebase } from './lib/cloud.js?v=9';
-import { firebaseConfig } from './firebase-config.js?v=9';
+import { formatDate, money, monthKey, monthLabel, todayISO } from './lib/format.js?v=10';
+import { STORAGE_KEY, emptyState, loadState, saveState, archiveLocalState, clearArchivedState, clearLocalState, newId, downloadFile } from './lib/storage.js?v=10';
+import { formatDigits, moneyMood, streakDays } from './lib/insights.js?v=10';
+import { exportTransactionsCSV, nextOccurrence, walletBalances } from './lib/transactions.js?v=10';
+import { diffRecords, stateToRecords } from './lib/records.js?v=10';
+import { createCloud, loadFirebase } from './lib/cloud.js?v=10';
+import { firebaseConfig } from './firebase-config.js?v=10';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value = '') => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -192,7 +192,7 @@ function dashboard() {
   const streak = streakDays(data.transactions, today);
   const monthName = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date());
   const hidden = readPref(hideKey) === '1';
-  const onboarding = data.wallets.length ? '' : `<section class="onboard"><h2>Mulai dalam 10 detik</h2><p>Uangmu biasanya disimpan di mana? Pilih satu dulu, sisanya bisa ditambah nanti.</p><div class="onboard-choices">${[['Tunai', 'Dompet tunai'], ['Rekening bank', 'Rekening utama'], ['E-wallet', 'E-wallet']].map(([type, name]) => `<button data-action="preset-wallet" data-type="${type}" data-name="${name}"><span>${walletEmoji[type]}</span>${name}</button>`).join('')}</div></section>`;
+  const onboarding = data.wallets.length ? '' : `<section class="onboard"><h2>Langkah 1: bikin dompet</h2><p>Wajib dulu, baru bisa catat pemasukan dan pengeluaran. Uangmu disimpan di mana? Pilih satu, sisanya bisa ditambah nanti.</p>${walletChoices()}</section>`;
   return `${onboarding}<div class="overview-grid"><section class="slip" aria-label="Ringkasan saldo"><div class="slip-head"><b>Struk saku</b><span>${esc(monthName)}</span></div><div class="slip-total"><div class="slip-total-top"><span>Total saldo</span><button class="eye-button" data-action="toggle-balance" aria-pressed="${hidden}">${ico(hidden ? 'eyeOff' : 'eye', 14)}${hidden ? 'Tampilkan' : 'Tutupin'}</button></div><div class="balance-number">${escMoney(total)}</div><small>Gabungan ${data.wallets.length} dompet</small></div><dl class="slip-lines"><div><dt>Masuk</dt><dd class="amount income">+${escMoney(income)}</dd></div><div><dt>Keluar</dt><dd class="amount expense">−${escMoney(expense)}</dd></div><div class="slip-sum"><dt>Sisa bulan ini</dt><dd class="${income - expense >= 0 ? 'positive-text' : 'negative-text'}">${income - expense < 0 ? '−' : '+'}${escMoney(Math.abs(income - expense))}</dd></div></dl><div class="slip-mood"><p>${esc(mood.text)}</p><span class="stamp ${mood.tone}">${esc(mood.stamp)}</span></div><div class="streak ${streak ? 'on' : ''}" title="Hari berturut-turut mencatat"><span>Streak nyatet</span>${tallyMarks(streak)}<b>${streak} hari</b></div><div class="barcode" aria-hidden="true"></div></section>
   <section class="panel cashflow-panel"><div class="panel-heading"><div><h3>Arus kas</h3><p>Enam bulan terakhir</p></div><button class="small-select" data-action="navigate" data-page="reports">Laporan →</button></div><div class="chart-legend"><span><i class="legend-income"></i> Masuk</span><span><i class="legend-expense"></i> Keluar</span></div><div class="bar-chart"><div class="chart-axis">${peak ? `<span>${esc(money(max, true))}</span><span>${esc(money(max / 2, true))}</span>` : '<span></span><span></span>'}<span>Rp0</span></div><div class="chart-grid"><i></i><i></i><i></i></div><div class="chart-bars">${months.map((month) => `<div class="chart-month"><div class="bar-pair"><div class="bar income-bar" style="height:${month.income ? Math.max(5, month.income / max * 100) : 2}%" title="Masuk ${escMoney(month.income)}"></div><div class="bar expense-bar" style="height:${month.expense ? Math.max(5, month.expense / max * 100) : 2}%" title="Keluar ${escMoney(month.expense)}"></div></div><span>${esc(month.label)}</span></div>`).join('')}</div>${peak ? '' : '<p class="chart-empty">Grafiknya muncul setelah ada catatan.</p>'}</div></section></div>
   <div class="dashboard-columns"><section class="panel recent-panel"><div class="panel-heading"><div><h3>Transaksi terbaru</h3><p>Yang terakhir kamu catat</p></div><button class="link-button" data-action="navigate" data-page="transactions">Semua →</button></div>${recent.length ? transactionRows(recent, true) : emptyStateMarkup('Masih kosong', 'Catat jajan pertamamu, biar ketahuan uangnya lari ke mana.', 'Catat transaksi', 'new-transaction')}</section>
@@ -303,6 +303,11 @@ function appMarkup() {
 function modalHeader(title) { return `<div class="modal-header"><div><span class="eyebrow">SAKUIN</span><h2>${esc(title)}</h2></div><button class="icon-button" data-action="close-modal" aria-label="Tutup">${ico('close', 19)}</button></div>`; }
 function walletOptions(selected, omit = '') { return data.wallets.filter((wallet) => wallet.id !== omit).map((wallet) => `<option value="${esc(wallet.id)}" ${wallet.id === selected ? 'selected' : ''}>${esc(wallet.name)}</option>`).join(''); }
 function field(label, control, extra = '') { return `<label class="field-label"><span>${label}${extra}</span>${control}</label>`; }
+const walletChoices = () => `<div class="onboard-choices">${[['Tunai', 'Dompet tunai'], ['Rekening bank', 'Rekening utama'], ['E-wallet', 'E-wallet']].map(([type, name]) => `<button type="button" data-action="preset-wallet" data-type="${type}" data-name="${name}"><span>${walletEmoji[type]}</span>${name}</button>`).join('')}</div>`;
+// Transaksi butuh dompet. Tanpa dompet, tampilkan langkah pertama, bukan form yang pasti gagal disimpan.
+function needWalletModal() {
+  return `<div class="form-body"><p class="restore-intro">Pemasukan dan pengeluaran dicatat ke dompet, dan kamu belum punya. Uangmu disimpan di mana? Pilih satu, habis itu langsung lanjut mencatat.</p>${walletChoices()}<button type="button" class="text-button" data-action="new-wallet">Jenis dompet lain →</button></div>`;
+}
 function transactionModal(item = null, initialType = 'expense') {
   const type = item?.type || initialType;
   const categories = data.categories[type === 'income' ? 'income' : 'expense'].map((entry) => entry.name);
@@ -312,7 +317,7 @@ function transactionModal(item = null, initialType = 'expense') {
   const target = item?.toWalletId || data.wallets.find((wallet) => wallet.id !== source)?.id || '';
   const amountChips = `<div class="amount-chips">${[10000, 20000, 50000, 100000].map((value) => `<button type="button" data-action="quick-amount" data-value="${value}">+${value / 1000}rb</button>`).join('')}</div>`;
   const categoryChips = `<fieldset class="chip-field"><legend>Kategori</legend><div class="chips">${categories.map((name) => `<label class="chip"><input type="radio" name="category" value="${esc(name)}" ${name === category ? 'checked' : ''}><span>${esc(emojiOf(name, type === 'income' ? 'income' : 'expense'))} ${esc(name)}</span></label>`).join('')}</div></fieldset>`;
-  return `<form class="form-body" data-form="transaction" data-id="${esc(item?.id || '')}" novalidate>${!data.wallets.length ? '<div class="transfer-hint">Tambahkan dompet terlebih dahulu. <button type="button" data-action="new-wallet">Buat dompet</button></div>' : ''}<div class="type-tabs">${['expense', 'income', 'transfer'].map((value) => `<button type="button" class="${type === value ? `chosen ${value}` : ''}" data-action="set-transaction-type" data-type="${value}">${types[value]}</button>`).join('')}</div><input type="hidden" name="type" value="${type}">${field('Nominal', `<div class="money-input big"><span>Rp</span><input name="amount" type="text" inputmode="numeric" value="${esc(formatDigits(item?.amount))}" placeholder="0" required autofocus></div>`)}${amountChips}${type === 'transfer' ? field('Ke dompet', `<select name="toWalletId">${walletOptions(target, source)}</select>`) : categoryChips}<div class="form-two-col">${field(type === 'transfer' ? 'Dari dompet' : 'Dompet', `<select name="walletId" required>${walletOptions(source)}</select>`)}${field('Tanggal', `<input name="date" type="date" value="${esc(item?.date || todayISO())}" required>`)}</div>${field('Nama', `<input name="description" type="text" maxlength="80" value="${esc(item?.description == null ? (item?.type === 'transfer' ? '' : item?.note || '') : item.description === item.category ? '' : item.description)}" placeholder="${type === 'transfer' ? 'Transfer dana' : 'Contoh: Kopi susu'}">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? field('Biaya transfer', `<div class="money-input"><span>Rp</span><input name="feeAmount" type="text" inputmode="numeric" value="${item?.feeAmount ? esc(formatDigits(item.feeAmount)) : ''}" placeholder="0"></div>`, '<span class="optional-label">Opsional · dicatat sebagai pengeluaran</span>') : ''}${field('Catatan', `<input name="note" type="text" maxlength="120" value="${esc(item?.note || '')}" placeholder="Tulis catatan singkat...">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? `<div class="transfer-hint">↔ Transfer pokok tidak mengubah pemasukan atau pengeluaran.${data.goals.some((goal) => goal.id === item?.goalId) ? ` Kontribusi untuk “${esc(data.goals.find((goal) => goal.id === item.goalId).name)}”.` : ''}</div>` : ''}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button" type="submit">${item?.id ? 'Simpan perubahan' : 'Simpan'}</button></div></form>`;
+  return `<form class="form-body" data-form="transaction" data-id="${esc(item?.id || '')}" novalidate><div class="type-tabs">${['expense', 'income', 'transfer'].map((value) => `<button type="button" class="${type === value ? `chosen ${value}` : ''}" data-action="set-transaction-type" data-type="${value}">${types[value]}</button>`).join('')}</div><input type="hidden" name="type" value="${type}">${field('Nominal', `<div class="money-input big"><span>Rp</span><input name="amount" type="text" inputmode="numeric" value="${esc(formatDigits(item?.amount))}" placeholder="0" required autofocus></div>`)}${amountChips}${type === 'transfer' ? field('Ke dompet', `<select name="toWalletId">${walletOptions(target, source)}</select>`) : categoryChips}<div class="form-two-col">${field(type === 'transfer' ? 'Dari dompet' : 'Dompet', `<select name="walletId" required>${walletOptions(source)}</select>`)}${field('Tanggal', `<input name="date" type="date" value="${esc(item?.date || todayISO())}" required>`)}</div>${field('Nama', `<input name="description" type="text" maxlength="80" value="${esc(item?.description == null ? (item?.type === 'transfer' ? '' : item?.note || '') : item.description === item.category ? '' : item.description)}" placeholder="${type === 'transfer' ? 'Transfer dana' : 'Contoh: Kopi susu'}">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? field('Biaya transfer', `<div class="money-input"><span>Rp</span><input name="feeAmount" type="text" inputmode="numeric" value="${item?.feeAmount ? esc(formatDigits(item.feeAmount)) : ''}" placeholder="0"></div>`, '<span class="optional-label">Opsional · dicatat sebagai pengeluaran</span>') : ''}${field('Catatan', `<input name="note" type="text" maxlength="120" value="${esc(item?.note || '')}" placeholder="Tulis catatan singkat...">`, '<span class="optional-label">Opsional</span>')}${type === 'transfer' ? `<div class="transfer-hint">↔ Transfer pokok tidak mengubah pemasukan atau pengeluaran.${data.goals.some((goal) => goal.id === item?.goalId) ? ` Kontribusi untuk “${esc(data.goals.find((goal) => goal.id === item.goalId).name)}”.` : ''}</div>` : ''}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button" type="submit">${item?.id ? 'Simpan perubahan' : 'Simpan'}</button></div></form>`;
 }
 function walletModal(item = null) {
   return `<form class="form-body" data-form="wallet" data-id="${esc(item?.id || '')}">${field('Nama dompet', `<input name="name" maxlength="40" value="${esc(item?.name || '')}" placeholder="Contoh: Tabungan rumah" required autofocus>`)}${field('Jenis dompet', `<select name="type">${['Tunai', 'Rekening bank', 'E-wallet', 'Tabungan', 'Investasi', 'Lainnya'].map((type) => `<option ${item?.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select>`)}${field('Saldo awal', `<div class="money-input"><span>Rp</span><input name="initialBalance" type="text" inputmode="numeric" value="${esc(formatDigits(item?.initialBalance ?? 0))}"></div>`, '<span class="optional-label">Opsional</span>')}<div class="form-error" data-form-error hidden></div><div class="form-actions"><button type="button" class="outline-button" data-action="close-modal">Batal</button><button class="primary-button">Simpan dompet</button></div></form>`;
@@ -349,6 +354,7 @@ function modalMarkup() {
   if (!modal) return '';
   let title = '', body = '';
   if (modal.kind === 'transaction') { title = modal.item?.id ? 'Ubah transaksi' : modal.type === 'transfer' ? 'Transfer antar dompet' : `Catat ${modal.type === 'income' ? 'pemasukan' : 'pengeluaran'}`; body = transactionModal(modal.item, modal.type); }
+  if (modal.kind === 'transaction' && !data.wallets.length) { title = 'Bikin dompet dulu'; body = needWalletModal(); }
   if (modal.kind === 'wallet') { title = modal.item?.id ? 'Ubah dompet' : 'Tambah dompet'; body = walletModal(modal.item); }
   if (modal.kind === 'budget') { title = 'Atur anggaran'; body = budgetModal(); }
   if (modal.kind === 'goal') { title = modal.item ? 'Ubah target' : 'Buat target tabungan'; body = goalModal(modal.item); }
@@ -397,6 +403,12 @@ function runStartAction() {
 }
 
 function showModal(kind, item = null, type = 'expense') { modal = { kind, item, type }; render(); }
+// Buka form dompet. Kalau datang dari tombol catat, ingat supaya bisa lanjut ke sana.
+function openWalletForm(item) {
+  const resume = modal?.kind === 'transaction' ? modal.type : null;
+  modal = { kind: 'wallet', item, type: 'expense', resume };
+  render();
+}
 function parseMoney(value) { return Math.round(Number(String(value || '').replace(/\./g, '').replace(',', '.'))); }
 function validDate(value) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -502,7 +514,7 @@ document.addEventListener('click', (event) => {
   else if (action === 'new-expense') showModal('transaction', null, 'expense');
   else if (action === 'new-income') showModal('transaction', null, 'income');
   else if (action === 'new-transfer') showModal('transaction', null, 'transfer');
-  else if (action === 'new-wallet') showModal('wallet');
+  else if (action === 'new-wallet') openWalletForm(null);
   else if (action === 'new-budget') showModal('budget');
   else if (action === 'new-goal') showModal('goal');
   else if (action === 'new-category') showModal('category', null, button.dataset.type || 'expense');
@@ -551,7 +563,7 @@ document.addEventListener('click', (event) => {
   }
   else if (action === 'toggle-theme') { writePref(themeKey, currentTheme() === 'dark' ? 'light' : 'dark'); render(); }
   else if (action === 'toggle-balance') { writePref(hideKey, readPref(hideKey) === '1' ? '0' : '1'); render(); }
-  else if (action === 'preset-wallet') showModal('wallet', { name: button.dataset.name, type: button.dataset.type });
+  else if (action === 'preset-wallet') openWalletForm({ name: button.dataset.name, type: button.dataset.type });
   else if (action === 'quick-amount') { const input = $('[data-form="transaction"] input[name="amount"]'); input.value = formatDigits((parseMoney(input.value) || 0) + Number(button.dataset.value)); }
   else if (action === 'delete-account-open') showModal('delete-account');
   else if (action === 'delete-account-confirm') deleteAccount(button);
@@ -654,7 +666,9 @@ document.addEventListener('submit', (event) => {
     if (!values.name.trim()) return fail('Nama dompet wajib diisi.');
     if (!Number.isSafeInteger(opening) || opening < 0) return fail('Saldo awal harus berupa bilangan bulat Rupiah nol atau lebih.');
     const wallet = { ...(modal.item || {}), id: id || newId(), name: values.name.trim(), type: values.type, initialBalance: opening, color: modal.item?.color || ['#2436e6', '#e0452b', '#0f8a4d', '#d18a00', '#c2408a'][Math.floor(Math.random() * 5)] };
-    modal = null; setData((previous) => ({ ...previous, wallets: id ? previous.wallets.map((row) => row.id === id ? wallet : row) : [...previous.wallets, wallet] })); notify(id ? 'Dompet diperbarui.' : 'Dompet berhasil ditambahkan.');
+    const first = !data.wallets.length;
+    modal = modal.resume ? { kind: 'transaction', item: null, type: modal.resume } : null;
+    setData((previous) => ({ ...previous, wallets: id ? previous.wallets.map((row) => row.id === id ? wallet : row) : [...previous.wallets, wallet] })); notify(id ? 'Dompet diperbarui.' : first ? 'Dompet jadi. Sekarang bisa catat pemasukan dan pengeluaran.' : 'Dompet berhasil ditambahkan.');
   } else if (form.dataset.form === 'budget') {
     if (!Number.isSafeInteger(amount) || amount <= 0) return fail('Anggaran harus berupa bilangan bulat lebih dari Rp0.');
     if (!/^\d{4}-\d{2}$/.test(values.month) || Number(values.month.slice(5)) < 1 || Number(values.month.slice(5)) > 12) return fail('Pilih bulan yang valid.');

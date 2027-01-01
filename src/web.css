@@ -1,6 +1,6 @@
 /* Halaman web Sakuin (perkenalan, privasi, hapus akun) — tema "struk". */
 @font-face { font-family: 'Jakarta'; src: url('../fonts/plus-jakarta-sans.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: 'Doto'; src: url('../fonts/doto-900.woff2') format('woff2'); font-weight: 900; font-display: swap; unicode-range: U+0020-002B, U+002D, U+002F-00FF, U+2013-2014, U+2212; }
+@font-face { font-family: 'Doto'; src: url('../fonts/doto-900.woff2') format('woff2'); font-weight: 900; font-display: swap; unicode-range: U+0020-002B, U+002D, U+002F-0039, U+003B-00FF, U+2013-2014, U+2212; }
 @font-face { font-family: 'PlexMono'; src: url('../fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'PlexMono'; src: url('../fonts/ibm-plex-mono-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
@@ -72,6 +72,15 @@ p { margin: 0; }
 .section { padding: 64px 0 8px; }
 .section h2 { font-size: clamp(34px, 5vw, 52px); }
 .section > h2 { margin-bottom: 26px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.steps li { padding: 22px; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; }
+.steps li:first-child { border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--hl); }
+.steps .num { display: block; font: 900 58px/1 var(--dot); }
+.steps h3 { margin: 12px 0 8px; font: 700 15px/1.5 var(--mono); text-transform: uppercase; }
+.steps em { display: inline-block; padding: 0 8px; border-radius: 3px; background: var(--hl); color: #141416; font-style: normal; font-size: 12px; }
+.steps p { color: var(--muted); font-size: 14.5px; }
+.steps p b { color: var(--ink); white-space: nowrap; }
+
 .menu { display: grid; grid-template-columns: .85fr 1.15fr; align-items: start; gap: 44px; }
 .menu > div:first-child { position: sticky; top: 24px; }
 .menu > div:first-child p { max-width: 34ch; margin-top: 14px; color: var(--muted); }
@@ -130,7 +139,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
   .menu { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .menu > div:first-child { position: static; }
   .shots { grid-template-columns: 1fr 1fr; gap: 14px; }
-  .notes { grid-template-columns: 1fr; }
+  .notes, .steps { grid-template-columns: 1fr; }
   .top nav a:not(.button) { display: none; }
 }
 @media (max-width: 420px) {

@@ -12,7 +12,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-180.png" />
-    <link rel="stylesheet" href="./src/web.css?v=9" />
+    <link rel="stylesheet" href="./src/web.css?v=10" />
   </head>
   <body>
     <div class="band">
@@ -20,6 +20,7 @@
         <header class="top">
           <a class="logo" href="./"><img src="./icon.svg" alt="" />sakuin</a>
           <nav>
+            <a href="#mulai">Cara mulai</a>
             <a href="#fitur">Fitur</a>
             <a href="#aman">Aman gak?</a>
             <a href="#pasang">Cara pasang</a>
@@ -63,6 +64,15 @@
     </div>
 
     <main>
+      <section class="wrap section" id="mulai">
+        <h2>Cara mulai</h2>
+        <ol class="steps">
+          <li><span class="num" aria-hidden="true">1</span><h3>Bikin dompet dulu <em>wajib</em></h3><p>Tanpa dompet, pemasukan dan pengeluaran belum bisa dicatat. Pilih <b>Dompet tunai</b>, <b>Rekening utama</b>, atau <b>E-wallet</b>, isi saldo awal (boleh 0), lalu <b>Simpan dompet</b>.</p></li>
+          <li><span class="num" aria-hidden="true">2</span><h3>Tekan tombol +</h3><p>Pilih <b>Pengeluaran</b> atau <b>Pemasukan</b>, ketik nominal, pilih kategori, lalu <b>Simpan</b>. Di laptop, tombolnya bertuliskan <b>Catat transaksi</b>.</p></li>
+          <li><span class="num" aria-hidden="true">3</span><h3>Cek struknya</h3><p>Saldo, uang masuk, dan uang keluar langsung berubah di Beranda.</p></li>
+        </ol>
+      </section>
+
       <section class="wrap section menu" id="fitur">
         <div>
           <h2>Semua fitur.<br />Total: Rp0.</h2>
@@ -85,10 +95,10 @@
       <section class="wrap section">
         <h2>Intip dulu</h2>
         <div class="shots">
-          <figure><img src="./store/screenshot-1.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Beranda berisi struk saldo" /><figcaption>struk saldo</figcaption></figure>
-          <figure><img src="./store/screenshot-2.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Form catat pengeluaran" /><figcaption>catat jajan</figcaption></figure>
-          <figure><img src="./store/screenshot-3.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Anggaran dan target tabungan" /><figcaption>anggaran &amp; target</figcaption></figure>
-          <figure><img src="./store/screenshot-4.jpg?v=9" width="1080" height="1920" loading="lazy" alt="Laporan dalam mode gelap" /><figcaption>mode gelap</figcaption></figure>
+          <figure><img src="./store/screenshot-1.jpg?v=10" width="1080" height="1920" loading="lazy" alt="Beranda berisi struk saldo" /><figcaption>struk saldo</figcaption></figure>
+          <figure><img src="./store/screenshot-2.jpg?v=10" width="1080" height="1920" loading="lazy" alt="Form catat pengeluaran" /><figcaption>catat jajan</figcaption></figure>
+          <figure><img src="./store/screenshot-3.jpg?v=10" width="1080" height="1920" loading="lazy" alt="Anggaran dan target tabungan" /><figcaption>anggaran &amp; target</figcaption></figure>
+          <figure><img src="./store/screenshot-4.jpg?v=10" width="1080" height="1920" loading="lazy" alt="Laporan dalam mode gelap" /><figcaption>mode gelap</figcaption></figure>
         </div>
       </section>
 
@@ -117,6 +127,7 @@
       <div class="wrap">
         <section class="section faq" id="tanya">
           <h2>Tanya jawab</h2>
+          <details><summary>Kok belum bisa catat pemasukan atau pengeluaran?</summary><p>Biasanya karena belum punya dompet. Bikin satu dulu: tekan tombol + di aplikasi, lalu pilih tempat uangmu disimpan.</p></details>
           <details><summary>Bayar gak?</summary><p>Gratis, dan tidak ada iklan.</p></details>
           <details><summary>Harus login?</summary><p>Tidak. Tanpa login, catatan disimpan di perangkatmu saja. Login dengan Google kalau mau datanya tersimpan di akun dan muncul di perangkat lain.</p></details>
           <details><summary>Siapa yang bisa lihat catatanku?</summary><p>Tanpa login, datanya tidak dikirim ke mana pun. Dengan login, aturan database hanya mengizinkan akunmu sendiri membacanya lewat aplikasi; pengelola database tetap punya akses teknis. Selengkapnya di <a href="./privacy.html">kebijakan privasi</a>.</p></details>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sakuin-shell-v9';
+const CACHE_NAME = 'sakuin-shell-v10';
 // Path relatif supaya jalan di root domain maupun subfolder (mis. GitHub Pages).
 const APP_SHELL = [
   './',
@@ -7,16 +7,16 @@ const APP_SHELL = [
   './app/index.html',
   './privacy.html',
   './hapus-akun.html',
-  './src/web.css?v=9',
-  './src/main.js?v=9',
-  './src/styles.css?v=9',
-  './src/firebase-config.js?v=9',
-  './src/lib/cloud.js?v=9',
-  './src/lib/records.js?v=9',
-  './src/lib/format.js?v=9',
-  './src/lib/storage.js?v=9',
-  './src/lib/transactions.js?v=9',
-  './src/lib/insights.js?v=9',
+  './src/web.css?v=10',
+  './src/main.js?v=10',
+  './src/styles.css?v=10',
+  './src/firebase-config.js?v=10',
+  './src/lib/cloud.js?v=10',
+  './src/lib/records.js?v=10',
+  './src/lib/format.js?v=10',
+  './src/lib/storage.js?v=10',
+  './src/lib/transactions.js?v=10',
+  './src/lib/insights.js?v=10',
   './fonts/plus-jakarta-sans.woff2',
   './fonts/doto-900.woff2',
   './fonts/ibm-plex-mono-500.woff2',

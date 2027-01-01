@@ -1,4 +1,4 @@
-import { COLLECTIONS, diffRecords, emptyRecords, recordsToState, stateToRecords } from './records.js?v=9';
+import { COLLECTIONS, diffRecords, emptyRecords, recordsToState, stateToRecords } from './records.js?v=10';
 
 export const SDK_BASE = 'https://www.gstatic.com/firebasejs/13.5.1';
 
